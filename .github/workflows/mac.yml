@@ -89,8 +89,13 @@ jobs:
             fi
           done
           ls -la out
-      - name: Bereitstellen
+      - name: Bereitstellen (Mac mit M-Prozessor)
         uses: actions/upload-artifact@v4
         with:
-          name: BeatForge-Mac
-          path: out/*
+          name: BeatForge-Mac-AppleSilicon
+          path: out/*AppleSilicon*
+      - name: Bereitstellen (Mac mit Intel-Prozessor)
+        uses: actions/upload-artifact@v4
+        with:
+          name: BeatForge-Mac-Intel
+          path: out/*Intel*
