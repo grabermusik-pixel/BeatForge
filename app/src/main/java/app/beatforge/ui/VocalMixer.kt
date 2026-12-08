@@ -52,10 +52,7 @@ fun VocalTab(vm: MainViewModel, onNext: () -> Unit) {
         if (ok) vm.startVocal() else vm.message = "Ohne Mikrofon-Erlaubnis ist keine Aufnahme möglich."
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    Panes(vm.wide, 1f, left = {
         Card {
             Title("Aufnahme")
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -89,6 +86,7 @@ fun VocalTab(vm: MainViewModel, onNext: () -> Unit) {
             Label("Bitte Kopfhörer benutzen, sonst nimmt das Mikrofon den Beat mit auf. Eine neue Aufnahme ersetzt die alte. Nach der Aufnahme sollte das Tempo nicht mehr geändert werden.")
         }
 
+    }, right = {
         Card {
             Title("Stimm-Modulator")
             PillRow {
@@ -110,7 +108,7 @@ fun VocalTab(vm: MainViewModel, onNext: () -> Unit) {
         }
         NextStep("Weiter: Abmischen", onNext)
         if (v < 0) Spacer(Modifier.height(0.dp))
-    }
+    })
 }
 
 @Composable
@@ -119,33 +117,8 @@ fun MixerTab(vm: MainViewModel, onNext: () -> Unit) {
     val p = vm.project
     var open by rememberSaveable { mutableIntStateOf(-1) }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        for (t in 0 until Tracks.COUNT) {
-            Card {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Column(Modifier.width(66.dp).clip(Corner).clickable { open = if (open == t) -1 else t }) {
-                        Text(Tracks.NAMES[t], color = TrackColors[t], fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text(if (open == t) "weniger ▴" else "mehr ▾", color = TextDim, fontSize = 10.sp)
-                    }
-                    Pill("M", selected = p.mute[t], color = Danger) { vm.edit { p.mute[t] = !p.mute[t] } }
-                    Pill("S", selected = p.solo[t]) { vm.edit { p.solo[t] = !p.solo[t] } }
-                    var dragging by remember { mutableStateOf(false) }
-                    Slider(
-                        value = p.vol[t],
-                        onValueChange = {
-                            if (!dragging) { dragging = true; vm.snapshot() }
-                            p.vol[t] = it; vm.changed()
-                        },
-                        onValueChangeFinished = { dragging = false },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                if (open == t) TrackControls(vm, t, v)
-            }
-        }
+    Panes(vm.wide, 1f, left = {
+        for (t in 0 until Tracks.DRUMS) MixerStrip(vm, t, v, open == t) { open = if (open == t) -1 else t }
         Card {
             Title("Master")
             ParamSlider(vm, "Lautstärke", p.masterVol, 0f..1f, "${(p.masterVol * 100).toInt()} %") { p.masterVol = it }
@@ -158,8 +131,37 @@ fun MixerTab(vm: MainViewModel, onNext: () -> Unit) {
             ParamSlider(vm, "Kompressor", p.masterComp, 0f..1f, "${(p.masterComp * 100).toInt()} %") { p.masterComp = it }
             Label("Sidechain schaltet das Pumpen für alle Spuren ein oder aus; wie stark jede Spur reagiert, stellst du bei der Spur selbst ein. Der Kompressor verdichtet den Mix und macht ihn lauter. Ein Limiter am Ende verhindert Übersteuern. Das DJ-Filter wird mit exportiert – vor dem Export auf „aus“ stellen.")
         }
+    }, right = {
+        for (t in Tracks.DRUMS until Tracks.COUNT) MixerStrip(vm, t, v, open == t) { open = if (open == t) -1 else t }
         NextStep("Weiter: Exportieren", onNext)
         if (v < 0) Spacer(Modifier.height(0.dp))
+    })
+}
+
+/** Ein Kanalzug im Mixer: Name, Stumm, Solo, Lautstärke – aufklappbar für Klang und Effekte. */
+@Composable
+private fun MixerStrip(vm: MainViewModel, t: Int, v: Int, open: Boolean, onToggle: () -> Unit) {
+    val p = vm.project
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.width(66.dp).clip(Corner).clickable(onClick = onToggle)) {
+                Text(Tracks.NAMES[t], color = TrackColors[t], fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(if (open) "weniger ▴" else "mehr ▾", color = TextDim, fontSize = 10.sp)
+            }
+            Pill("M", selected = p.mute[t], color = Danger) { vm.edit { p.mute[t] = !p.mute[t] } }
+            Pill("S", selected = p.solo[t]) { vm.edit { p.solo[t] = !p.solo[t] } }
+            var dragging by remember { mutableStateOf(false) }
+            Slider(
+                value = p.vol[t],
+                onValueChange = {
+                    if (!dragging) { dragging = true; vm.snapshot() }
+                    p.vol[t] = it; vm.changed()
+                },
+                onValueChangeFinished = { dragging = false },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (open) TrackControls(vm, t, v)
     }
 }
 

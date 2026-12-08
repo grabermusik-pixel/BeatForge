@@ -37,10 +37,7 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
     val sel = vm.selectedSection.coerceIn(0, maxOf(0, secs.size - 1))
     var brush by rememberSaveable { mutableIntStateOf(0) }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    Panes(vm.wide, 1.6f, left = {
         Card {
             Title("Vorlage")
             PillRow {
@@ -66,6 +63,11 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
                     Pill(Project.PAT_NAMES[k], selected = brush == k, color = PatColors[k]) { brush = k }
                 }
             }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Spaltenbreite: so breit wie möglich, proportional zur Taktzahl; erst wenn es nicht passt, wird gescrollt
+            val totalBars = maxOf(1, secs.sumOf { it.bars })
+            val free = maxWidth - 46.dp - 3.dp * secs.size
+            val unit = if (free / totalBars > 5.dp) free / totalBars else 5.dp
             Row {
                 Column(Modifier.width(46.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Box(Modifier.height(18.dp).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
@@ -85,7 +87,7 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
                     secs.forEachIndexed { i, s ->
                         val playingHere = vm.songMode && vm.section == i
                         val inLoop = vm.loopFrom >= 0 && i >= vm.loopFrom && i <= vm.loopTo
-                        Column(Modifier.width(maxOf(52, s.bars * 5).dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(Modifier.width(if (unit * s.bars > 44.dp) unit * s.bars else 44.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             // Loop-Leiste über der Zeitleiste
                             Box(
                                 Modifier.fillMaxWidth().height(18.dp).clip(Corner)
@@ -131,6 +133,7 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
                     }
                 }
             }
+            }
             Label("Jede Zeile ist eine Spur, jede Spalte ein Abschnitt. So spielt z. B. der Bass schon Baustein B, während die Drums bei A bleiben. Nochmal tippen entfernt den Baustein. Loop-Leiste oben: Abschnitte antippen, um einen Bereich zu markieren, der wiederholt wird; Tipp in den Bereich löscht ihn.")
             Label("Übergänge: Spuren blenden zwischen den Abschnitten ineinander")
             PillRow {
@@ -156,6 +159,7 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
             }
         }
 
+    }, right = {
         val s = secs.getOrNull(sel)
         if (s != null) {
             Card {
@@ -209,5 +213,5 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
         }
         NextStep("Weiter: Gesang aufnehmen", onNext)
         if (v < 0) Spacer(Modifier.height(0.dp))
-    }
+    })
 }

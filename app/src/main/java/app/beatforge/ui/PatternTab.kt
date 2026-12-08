@@ -56,10 +56,7 @@ fun PatternTab(vm: MainViewModel, onNext: () -> Unit) {
     val playCol = if (vm.step >= 0 && !vm.countIn && runs) vm.step else -1
     val playBar = if (playCol >= 0) (if (vm.songMode) vm.secBar else vm.bar) and 3 else -1
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    Panes(vm.wide, 0.8f, left = {
         // Bausteine nach Instrument: antippen = auswählen und im Takt vorhören
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -100,6 +97,7 @@ fun PatternTab(vm: MainViewModel, onNext: () -> Unit) {
                 Pill("Auto", selected = vm.autoEvolve) { vm.toggleAutoEvolve() }
             }
         }
+    }, right = {
         PillRow {
             VIEWS.forEachIndexed { i, name -> Pill(name, selected = view == i) { view = i } }
         }
@@ -111,7 +109,7 @@ fun PatternTab(vm: MainViewModel, onNext: () -> Unit) {
             else -> AutomationView(vm, pat, playCol, playBar, v, autoTrack, autoParam, { autoTrack = it }, { autoParam = it })
         }
         NextStep("Weiter: Song aufbauen", onNext)
-    }
+    })
     if (fxTrack >= 0) {
         val t = fxTrack
         TrackFxDialog(vm, t, onAutomation = { autoTrack = t; autoParam = it; view = 4; fxTrack = -1 }, onClose = { fxTrack = -1 })

@@ -61,6 +61,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // Keyboard
     var showKeys by mutableStateOf(false)
+    /** Breites Display (aufgeklapptes Fold): Seiten werden zweispaltig aufgebaut. */
+    var wide by mutableStateOf(false)
     var keyTarget by mutableIntStateOf(Tracks.LEAD); private set
     var keyStart by mutableIntStateOf(60); private set
     var keyChord by mutableStateOf(false); private set

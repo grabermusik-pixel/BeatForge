@@ -46,18 +46,26 @@ fun App(vm: MainViewModel) {
         BoxWithConstraints(Modifier.padding(inner).fillMaxSize()) {
             // Aufgeklapptes Fold (breites Display): Klavier automatisch einblenden
             val wide = maxWidth >= 600.dp
-            LaunchedEffect(wide) { vm.showKeys = wide }
+            LaunchedEffect(wide) { vm.showKeys = wide; vm.wide = wide }
             Column(Modifier.fillMaxSize()) {
-                TransportBar(vm)
+                TransportBar(vm, wide)
                 ExportBanner(vm)
                 if (vm.workshop) {
                     Box(Modifier.weight(1f).fillMaxWidth()) { WorkshopScreen(vm) }
                     KeyboardPanel(vm, if (wide) 170.dp else 120.dp)
                 } else {
                 // Reiter in der Reihenfolge des Arbeitsablaufs, von links nach rechts
-                PillRow(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    TABS.forEachIndexed { i, name ->
-                        Pill("${i + 1}  $name", selected = tab == i) { tab = i }
+                if (wide) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TABS.forEachIndexed { i, name ->
+                            Pill("${i + 1}  $name", Modifier.weight(1f), selected = tab == i) { tab = i }
+                        }
+                    }
+                } else {
+                    PillRow(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        TABS.forEachIndexed { i, name ->
+                            Pill("${i + 1}  $name", selected = tab == i) { tab = i }
+                        }
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -83,39 +91,56 @@ fun App(vm: MainViewModel) {
 }
 
 @Composable
-private fun TransportBar(vm: MainViewModel) {
+private fun TransportBar(vm: MainViewModel, wide: Boolean) {
     val v = vm.version
     val p = vm.project
+    val status = when {
+        vm.vocalRecording && vm.countIn -> "Einzähler … gleich geht die Aufnahme los"
+        vm.vocalRecording -> "● Aufnahme läuft"
+        !vm.playing -> if (vm.songMode) "Song · ${p.totalBars()} Takte · ${formatTime(p.songSeconds())} min" else "Loop · Baustein ${app.beatforge.engine.Project.PAT_NAMES[p.editPat]}"
+        vm.songMode && vm.section >= 0 -> {
+            val s = p.sections.getOrNull(vm.section)
+            if (s != null) "${vm.section + 1}. ${Section.TYPES[s.type]} · Takt ${vm.secBar + 1}/${s.bars}" else "Song"
+        }
+        else -> "Loop · Takt ${vm.bar + 1}/4"
+    }
+    val statusColor = if (vm.vocalRecording) Danger else TextDim
+
+    // Links: Wiedergabe. Mitte: Stand. Rechts: Ansicht. Gleiche Höhe, zusammengehörige Schalter als Block.
+    @Composable
+    fun PlayButton() {
+        Box(
+            Modifier.size(ControlHeight).clip(Corner).background(if (vm.playing) Danger else Accent).clickable { vm.togglePlay() },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(if (vm.playing) "■" else "▶", color = Color.Black, fontSize = 16.sp)
+        }
+    }
+
     Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 12.dp, vertical = 8.dp)) {
-        PillRow {
-            Box(
-                Modifier.size(46.dp).clip(Corner)
-                    .background(if (vm.playing) Danger else Accent)
-                    .clickable { vm.togglePlay() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(if (vm.playing) "■" else "▶", color = Color.Black, fontSize = 18.sp)
+        if (wide) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlayButton()
+                Segment(listOf("Loop", "Song"), if (vm.songMode) 1 else 0) { vm.setMode(it == 1) }
+                Pill("Klick", selected = p.metronome) { p.metronome = !p.metronome; vm.changed() }
+                Pill("↶", enabled = vm.canUndo) { vm.undo() }
+                Pill("↷", enabled = vm.canRedo) { vm.redo() }
+                Text(status, color = statusColor, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+                Pill("Klavier", selected = vm.showKeys) { vm.showKeys = !vm.showKeys }
+                Segment(listOf("Arrangement", "Instrumente"), if (vm.workshop) 1 else 0) { vm.workshop = it == 1 }
             }
-            Pill("Arrangement", selected = !vm.workshop) { vm.workshop = false }
-            Pill("Instrumente", selected = vm.workshop) { vm.workshop = true }
-            Pill("Loop", selected = !vm.songMode) { vm.setMode(false) }
-            Pill("Song", selected = vm.songMode) { vm.setMode(true) }
-            Pill("Klick", selected = p.metronome) { p.metronome = !p.metronome; vm.changed() }
-            Pill("↶", enabled = vm.canUndo) { vm.undo() }
-            Pill("↷", enabled = vm.canRedo) { vm.redo() }
-            Pill("Klavier", selected = vm.showKeys) { vm.showKeys = !vm.showKeys }
-        }
-        val status = when {
-            vm.vocalRecording && vm.countIn -> "Einzähler … gleich geht die Aufnahme los"
-            vm.vocalRecording -> "● Aufnahme läuft"
-            !vm.playing -> if (vm.songMode) "Song · ${p.totalBars()} Takte · ${formatTime(p.songSeconds())} min" else "Loop · Pattern ${app.beatforge.engine.Project.PAT_NAMES[p.editPat]}"
-            vm.songMode && vm.section >= 0 -> {
-                val s = p.sections.getOrNull(vm.section)
-                if (s != null) "${vm.section + 1}. ${Section.TYPES[s.type]} · Takt ${vm.secBar + 1}/${s.bars}" else "Song"
+        } else {
+            PillRow {
+                PlayButton()
+                Segment(listOf("Loop", "Song"), if (vm.songMode) 1 else 0) { vm.setMode(it == 1) }
+                Pill("Klick", selected = p.metronome) { p.metronome = !p.metronome; vm.changed() }
+                Pill("↶", enabled = vm.canUndo) { vm.undo() }
+                Pill("↷", enabled = vm.canRedo) { vm.redo() }
+                Pill("Klavier", selected = vm.showKeys) { vm.showKeys = !vm.showKeys }
+                Segment(listOf("Arrangement", "Instrumente"), if (vm.workshop) 1 else 0) { vm.workshop = it == 1 }
             }
-            else -> "Loop · Takt ${vm.bar + 1}/4"
+            Text(status, color = statusColor, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
         }
-        Text(status, color = if (vm.vocalRecording) Danger else TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
         if (v < 0) Spacer(Modifier.height(0.dp))
     }
 }
@@ -125,10 +150,7 @@ private fun TransportBar(vm: MainViewModel) {
 private fun StartTab(vm: MainViewModel, onDialog: (Int) -> Unit, onNext: () -> Unit) {
     val v = vm.version
     val p = vm.project
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    Panes(vm.wide, 1f, left = {
         Card {
             Title("Neuen Track würfeln")
             for (row in Style.values().toList().chunked(3)) {
@@ -146,6 +168,7 @@ private fun StartTab(vm: MainViewModel, onDialog: (Int) -> Unit, onNext: () -> U
             }
             Label("Leert alle vier Patterns und den Song-Aufbau – ohne Vorlage und ohne gewürfelte Ideen. Tempo, Tonart und die Klänge des gewählten Stils bleiben als Ausgangspunkt. Jede Spur kannst du später trotzdem einzeln würfeln lassen.")
         }
+    }, right = {
         Card {
             Title("Tempo und Tonart")
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -170,7 +193,7 @@ private fun StartTab(vm: MainViewModel, onDialog: (Int) -> Unit, onNext: () -> U
         }
         NextStep("Weiter: Bausteine bauen", onNext)
         if (v < 0) Spacer(Modifier.height(0.dp))
-    }
+    })
 }
 
 @Composable
@@ -215,10 +238,7 @@ private fun ExportTab(vm: MainViewModel) {
     val mode = if (what == 2) WavExport.SONG else WavExport.LOOP
     val loops = if (what == 1) 4 else 1
     val busy = vm.exportProgress != null
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    Panes(vm.wide, 1f, left = {
         Card {
             Title("1 · Was exportieren")
             PillRow {
@@ -262,6 +282,7 @@ private fun ExportTab(vm: MainViewModel) {
                 Label("Die Messung gilt für den Stand beim Prüfen. Nach Änderungen am Mix erneut prüfen.")
             }
         }
+    }, right = {
         Card {
             Title("3 · Qualität und Export")
             PillRow {
@@ -278,7 +299,7 @@ private fun ExportTab(vm: MainViewModel) {
             Title("Hinweis zu Spotify")
             Label("Spotify nimmt Musik nicht direkt aus der App an. Du lädst die WAV-Datei bei einem Musikvertrieb hoch (z. B. DistroKid, TuneCore, recordJet), der sie an Spotify liefert. Spotify stellt alle Titel beim Abspielen auf −14 LUFS und empfiehlt Spitzen unter −1 dBTP.")
         }
-    }
+    })
 }
 
 @Composable

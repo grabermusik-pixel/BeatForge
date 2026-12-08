@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -47,6 +50,9 @@ import app.beatforge.MainViewModel
 
 /** Einheitliche, eckige Form für alle Schaltflächen und Felder. */
 val Corner = RoundedCornerShape(3.dp)
+
+/** Einheitliche Höhe aller Knöpfe und Umschalter. */
+val ControlHeight = 40.dp
 
 val Bg = Color(0xFF0F1014)
 val Panel = Color(0xFF1A1C22)
@@ -91,7 +97,8 @@ fun Pill(
             .clip(Corner)
             .background(if (selected) color else Panel2)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 9.dp),
+            .height(ControlHeight)
+            .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -248,6 +255,57 @@ fun StepGrid(
         }
         if (playCol in 0..15) {
             drawRect(Color.White.copy(alpha = 0.16f), Offset(playCol * cw, 0f), Size(cw, size.height))
+        }
+    }
+}
+
+/**
+ * Seitenaufbau: auf breiten Displays (aufgeklapptes Fold, Tablet) zwei Spalten nebeneinander,
+ * auf schmalen eine Spalte untereinander. Jede Spalte scrollt für sich.
+ */
+@Composable
+fun Panes(
+    wide: Boolean,
+    leftWeight: Float = 1f,
+    left: @Composable ColumnScope.() -> Unit,
+    right: @Composable ColumnScope.() -> Unit
+) {
+    if (wide) {
+        Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.weight(leftWeight).fillMaxHeight().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp), content = left
+            )
+            Column(
+                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp), content = right
+            )
+        }
+    } else {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            left()
+            right()
+        }
+    }
+}
+
+/** Zusammengehörige Umschalter als ein Block ohne Lücken (z. B. Loop | Song). */
+@Composable
+fun Segment(options: List<String>, selected: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
+    Row(modifier.clip(Corner).background(Panel2)) {
+        options.forEachIndexed { i, name ->
+            Box(
+                Modifier.height(ControlHeight).background(if (i == selected) Accent else Panel2).clickable { onPick(i) }.padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    name, color = if (i == selected) Color.Black else TextCol, fontSize = 13.sp, maxLines = 1,
+                    fontWeight = if (i == selected) FontWeight.SemiBold else FontWeight.Normal
+                )
+            }
         }
     }
 }

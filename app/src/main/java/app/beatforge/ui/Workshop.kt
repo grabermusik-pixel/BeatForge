@@ -52,10 +52,7 @@ fun WorkshopScreen(vm: MainViewModel) {
     val sel = vm.instIndex.coerceIn(0, maxOf(0, list.size - 1))
     val patch = list.getOrNull(sel)
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    Panes(vm.wide, 0.7f, left = {
         Card {
             Title("Meine Instrumente")
             if (list.isEmpty()) Label("Noch keins. Wähle unten einen Startpunkt – danach formst du den Klang mit den Reglern und spielst ihn auf dem Klavier.")
@@ -94,6 +91,7 @@ fun WorkshopScreen(vm: MainViewModel) {
             Label("Die Bibliothek gilt für alle Projekte, auch für neu gewürfelte und geladene.")
         }
 
+    }, right = {
         if (patch != null) {
             val wave = patch.v[Patch.WAVE].toInt().coerceIn(0, Patch.WAVES.size - 1)
             Card {
@@ -237,5 +235,5 @@ fun WorkshopScreen(vm: MainViewModel) {
             color = TextDim, fontSize = 12.sp, fontWeight = FontWeight.Normal
         )
         if (v < 0) Spacer(Modifier.height(0.dp))
-    }
+    })
 }
