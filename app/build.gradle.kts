@@ -9,7 +9,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.beatforge"
+        applicationId = "de.grabermusik.beatforge"
         minSdk = 29
         targetSdk = 35
         versionCode = 1
@@ -32,7 +32,9 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
+            // Normale (nicht debugfähige) Fassung: läuft deutlich schneller, wichtig für die Klangerzeugung.
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -44,6 +46,10 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 }
 

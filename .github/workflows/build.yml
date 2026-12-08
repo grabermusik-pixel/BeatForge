@@ -17,18 +17,18 @@ jobs:
       - name: APK bauen
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleRelease --stacktrace
       - name: APK prüfen (Signatur und Angaben)
         run: |
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          APK=app/build/outputs/apk/debug/app-debug.apk
+          APK=app/build/outputs/apk/release/app-release.apk
           ls -la $APK
           $BT/apksigner verify --verbose --print-certs $APK || true
-          $BT/aapt2 dump badging $APK | head -30 || true
+          $BT/aapt2 dump badging $APK | head -6 || true
           $BT/aapt2 dump xmltree --file AndroidManifest.xml $APK | grep -i -E "testOnly|debuggable|extractNativeLibs|package=" || true
           unzip -l $APK | grep -E "lib/|\.so" | head -20 || true
       - name: APK bereitstellen
         uses: actions/upload-artifact@v4
         with:
           name: BeatForge-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/release/app-release.apk
