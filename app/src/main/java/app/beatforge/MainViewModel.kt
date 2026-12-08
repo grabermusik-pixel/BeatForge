@@ -349,6 +349,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         instChanged()
     }
 
+    /** Mehrere Regler auf einmal setzen (für die einfachen Sammel-Regler der Werkstatt). */
+    fun setInstParams(vararg kv: Pair<Int, Float>) {
+        val c = currentInst ?: return
+        for ((k, x) in kv) c.v[k] = x
+        instChanged()
+    }
+
     fun instChanged() {
         val c = currentInst ?: return
         c.rebuild()
