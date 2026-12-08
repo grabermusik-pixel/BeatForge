@@ -16,6 +16,10 @@ Voraussetzungen: aktuelles Android Studio, Android 10 oder neuer auf dem Handy.
 2. Unter „Actions“ läuft der Ablauf „APK bauen“ automatisch.
 3. Nach dem Lauf im Ergebnis das Artefakt „BeatForge-APK“ herunterladen, entpacken und die APK auf dem Handy installieren.
 
+## Mac-Fassung
+
+Dieselbe App läuft als Mac-Programm (Modul `desktop`). Auf GitHub unter „Actions“ den Ablauf „Mac-App bauen (DMG)“ von Hand starten; das Artefakt „BeatForge-Mac“ enthält die DMG-Datei.
+
 ## Aufbau des Codes
 
 - `engine/` – reine Kotlin-Klangerzeugung ohne Android-Abhängigkeit
@@ -25,8 +29,9 @@ Voraussetzungen: aktuelles Android Studio, Android 10 oder neuer auf dem Handy.
   - `Engine.kt` Sequencer, Mixer, Automation, Keyboard, Master
   - `PhraseHelper.kt` Song-Vorlagen und Tipps zum Aufbau
   - `WavExport.kt` Offline-Export (16/24 Bit)
-- `Audio.kt` Wiedergabe (AudioTrack) und Mikrofon-Aufnahme (AudioRecord)
-- `MainViewModel.kt` Zustand, Undo, Projekte, Export
+- `core/` App-Logik (Zustand, Undo, Projekte, Export) und die Schnittstelle `Platform` – gemeinsam für Android und Mac
+- `Audio.kt`, `AndroidPlatform.kt` Android-Teile: Wiedergabe, Mikrofon, Speichern, Teilen
+- `desktop/` Mac-Teile: Fenster, Wiedergabe und Mikrofon über Java Sound, Dateien
 - `ui/` Oberfläche (Jetpack Compose)
 
 ## Stand

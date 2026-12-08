@@ -10,11 +10,11 @@ import android.os.Process
 import app.beatforge.engine.Engine
 
 /** Spielt die Engine über einen eigenen Audio-Thread ab. */
-class AudioPlayer(private val engine: Engine) {
+class AudioPlayer(private val engine: Engine) : AudioOut {
     @Volatile private var running = false
     private var thread: Thread? = null
 
-    fun start() {
+    override fun start() {
         if (running) return
         running = true
         thread = Thread({
@@ -62,7 +62,7 @@ class AudioPlayer(private val engine: Engine) {
         thread?.start()
     }
 
-    fun stop() {
+    override fun stop() {
         running = false
         try { thread?.join(800) } catch (e: InterruptedException) { }
         thread = null
@@ -70,18 +70,18 @@ class AudioPlayer(private val engine: Engine) {
 }
 
 /** Nimmt Gesang über das Mikrofon auf (mono, 16 Bit). */
-class VocalRecorder(private val sr: Int) {
+class VocalRecorder(private val sr: Int) : MicIn {
     @Volatile private var recording = false
-    @Volatile var level = 0f
+    @Volatile override var level = 0f
         private set
     private var thread: Thread? = null
     private val chunks = ArrayList<ShortArray>()
     @Volatile private var total = 0
 
-    val seconds: Float get() = total.toFloat() / sr
+    override val seconds: Float get() = total.toFloat() / sr
 
     @SuppressLint("MissingPermission")
-    fun start(): Boolean {
+    override fun start(): Boolean {
         if (recording) return true
         val min = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (min <= 0) return false
@@ -118,7 +118,7 @@ class VocalRecorder(private val sr: Int) {
     }
 
     /** Beendet die Aufnahme; die ersten skip Samples (Einzähler) werden abgeschnitten. */
-    fun stop(skip: Int): ShortArray? {
+    override fun stop(skip: Int): ShortArray? {
         if (!recording && thread == null) return null
         recording = false
         try { thread?.join(1500) } catch (e: InterruptedException) { }

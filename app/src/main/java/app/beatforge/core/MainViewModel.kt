@@ -1,18 +1,10 @@
 package app.beatforge
 
-import android.app.Application
-import android.content.ContentValues
-import android.content.Context
-import android.net.Uri
-import android.os.Environment
-import android.provider.MediaStore
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import app.beatforge.engine.Engine
 import app.beatforge.engine.Generator
 import app.beatforge.engine.Pat
@@ -32,19 +24,26 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class MainViewModel(app: Application) : AndroidViewModel(app) {
-    private val prefs = app.getSharedPreferences("beatforge", Context.MODE_PRIVATE)
+/**
+ * Zustand und Logik der App – gemeinsam für Android und Mac.
+ * Alles Geräteabhängige steckt hinter [Platform].
+ */
+class MainViewModel(private val platform: Platform) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     /** Das eine Projekt-Objekt, das UI und Engine teilen. */
-    val project: Project = Project.parse(prefs.getString(KEY_CURRENT, null))
+    val project: Project = Project.parse(platform.getString(KEY_CURRENT))
         ?: Project().also { Generator.generate(it, Style.HOUSE, Random.Default) }
     val engine = Engine(44100).also { it.project = project }
-    private val player = AudioPlayer(engine)
-    private val recorder = VocalRecorder(engine.sr)
+    private val player = platform.createPlayer(engine)
+    private val recorder = platform.createRecorder(engine.sr)
 
     /** Zähler: jede Änderung am Projekt erhöht ihn, damit die Oberfläche neu zeichnet. */
     var version by mutableIntStateOf(0); private set
@@ -85,7 +84,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // Export / Meldungen / Projekte
     var exportProgress by mutableStateOf<Float?>(null); private set
-    var lastExport by mutableStateOf<Uri?>(null); private set
+    var lastExport by mutableStateOf<String?>(null); private set
+    val exportHint: String get() = platform.exportHint
+    val shareLabel: String get() = platform.shareLabel
+    fun shareExport() { lastExport?.let { platform.share(it) } }
     var message by mutableStateOf<String?>(null)
     var slots by mutableStateOf(listOf<String>()); private set
 
@@ -93,7 +95,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         refreshSlots()
-        viewModelScope.launch {
+        scope.launch {
             val clip = withContext(Dispatchers.IO) { readVocal(vocalFile(CURRENT)) }
             if (clip != null) { engine.vocal = clip; vocalSeconds = clip.len.toFloat() / engine.sr }
         }
@@ -267,11 +269,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Bibliothek: eigene Instrumente dauerhaft und unabhängig vom Projekt.
      * Jede Änderung in der Werkstatt wird beim Verlassen der App und beim Speichern automatisch übernommen.
      */
-    var library by mutableStateOf(Patch.decode(prefs.getString(KEY_LIBRARY, null))); private set
+    var library by mutableStateOf(Patch.decode(platform.getString(KEY_LIBRARY))); private set
 
     private fun storeLibrary(list: List<Patch>) {
         library = list
-        prefs.edit().putString(KEY_LIBRARY, Patch.encode(list)).apply()
+        platform.putString(KEY_LIBRARY, Patch.encode(list))
     }
 
     /** Alle Instrumente des Projekts in die Bibliothek schreiben (gleicher Name = überschreiben). */
@@ -507,26 +509,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (data == null) {
             vocalSeconds = 0f
             message = "Aufnahme zu kurz – nichts gespeichert."
-            viewModelScope.launch(Dispatchers.IO) { vocalFile(CURRENT).delete() }
+            scope.launch(Dispatchers.IO) { vocalFile(CURRENT).delete() }
             return
         }
         val clip = Engine.VocalClip(data, data.size)
         engine.vocal = clip
         vocalSeconds = data.size.toFloat() / engine.sr
-        viewModelScope.launch(Dispatchers.IO) { writeVocal(vocalFile(CURRENT), clip) }
+        scope.launch(Dispatchers.IO) { writeVocal(vocalFile(CURRENT), clip) }
     }
 
     fun deleteVocal() {
         engine.vocal = null
         vocalSeconds = 0f
-        viewModelScope.launch(Dispatchers.IO) { vocalFile(CURRENT).delete() }
+        scope.launch(Dispatchers.IO) { vocalFile(CURRENT).delete() }
     }
 
     val hasVocal: Boolean get() = engine.vocal != null
 
     private fun vocalFile(name: String): File {
         val safe = name.replace(Regex("[^A-Za-z0-9_-]"), "_")
-        return File(getApplication<Application>().filesDir, "vocal_$safe.pcm")
+        return File(platform.filesDir, "vocal_$safe.pcm")
     }
 
     private fun writeVocal(f: File, clip: Engine.VocalClip) {
@@ -552,22 +554,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // -------------------------------------------------------------- Projekte
 
     fun save() {
-        prefs.edit().putString(KEY_CURRENT, project.serialize()).apply()
+        platform.putString(KEY_CURRENT, project.serialize())
         syncLibrary()
     }
 
     private fun refreshSlots() {
-        slots = prefs.all.keys.filter { it.startsWith(SLOT) }.map { it.substring(SLOT.length) }.sorted()
+        slots = platform.keys().filter { it.startsWith(SLOT) }.map { it.substring(SLOT.length) }.sorted()
     }
 
     fun saveAs(nameRaw: String) {
         val name = nameRaw.trim()
         if (name.isEmpty()) { message = "Bitte einen Namen eingeben."; return }
-        prefs.edit().putString(SLOT + name, project.serialize()).apply()
+        platform.putString(SLOT + name, project.serialize())
         save()
         refreshSlots()
         val clip = engine.vocal
-        viewModelScope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.IO) {
             val f = vocalFile("slot_$name")
             if (clip != null) writeVocal(f, clip) else f.delete()
         }
@@ -575,14 +577,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun load(name: String) {
-        val p = Project.parse(prefs.getString(SLOT + name, null))
+        val p = Project.parse(platform.getString(SLOT + name))
         if (p == null) { message = "Projekt konnte nicht geladen werden."; return }
         if (playing) stopPlayback()
         snapshot()
         project.copyFrom(p)
         selectedSection = 0
         changed()
-        viewModelScope.launch {
+        scope.launch {
             val clip = withContext(Dispatchers.IO) {
                 val c = readVocal(vocalFile("slot_$name"))
                 if (c != null) writeVocal(vocalFile(CURRENT), c) else vocalFile(CURRENT).delete()
@@ -595,9 +597,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteSlot(name: String) {
-        prefs.edit().remove(SLOT + name).apply()
+        platform.putString(SLOT + name, null)
         refreshSlots()
-        viewModelScope.launch(Dispatchers.IO) { vocalFile("slot_$name").delete() }
+        scope.launch(Dispatchers.IO) { vocalFile("slot_$name").delete() }
     }
 
     // ---------------------------------------------------------------- Export
@@ -614,7 +616,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val snap = Project.parse(project.serialize()) ?: return
         val clip = engine.vocal
         exportProgress = 0f; measuring = true
-        viewModelScope.launch {
+        scope.launch {
             val m = withContext(Dispatchers.Default) {
                 try { WavExport.analyze(snap, clip, mode, loops, hq, limiter) { exportProgress = it } } catch (e: Exception) { null }
             }
@@ -632,51 +634,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val clip = engine.vocal
         exportProgress = 0f
         lastExport = null
-        viewModelScope.launch {
+        scope.launch {
             val uri = withContext(Dispatchers.IO) {
                 try { writeWav(snap, clip, mode, loops, bits, norm, hq, limiter) } catch (e: Exception) { null }
             }
             exportProgress = null
-            if (uri != null) { lastExport = uri; message = "Gespeichert in Musik/BeatForge." }
+            if (uri != null) { lastExport = uri; message = "Gespeichert in ${platform.exportHint}." }
             else message = "Export fehlgeschlagen."
         }
     }
 
     fun clearExport() { lastExport = null }
 
-    private fun writeWav(p: Project, clip: Engine.VocalClip?, mode: Int, loops: Int, bits: Int, norm: Int, hq: Boolean, limiter: Boolean): Uri? {
-        val resolver = getApplication<Application>().contentResolver
+    private fun writeWav(p: Project, clip: Engine.VocalClip?, mode: Int, loops: Int, bits: Int, norm: Int, hq: Boolean, limiter: Boolean): String? {
         val key = Scales.NOTE_NAMES[p.root].replace("#", "is") + (if (p.scale == Scales.MAJOR) "" else "m")
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val kind = if (mode == WavExport.SONG) "Song" else "Loop"
         val name = "BeatForge_${p.style.label.replace(" ", "")}_${kind}_${p.bpm}bpm_${key}_$stamp.wav"
-        val values = ContentValues().apply {
-            put(MediaStore.Audio.Media.DISPLAY_NAME, name)
-            put(MediaStore.Audio.Media.MIME_TYPE, "audio/x-wav")
-            put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/BeatForge")
-            put(MediaStore.Audio.Media.IS_PENDING, 1)
-        }
-        val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val uri = resolver.insert(collection, values) ?: return null
-        try {
-            val stream = resolver.openOutputStream(uri) ?: throw IllegalStateException("kein Stream")
-            stream.use { os ->
-                val out = BufferedOutputStream(os, 1 shl 16)
-                exported = WavExport.export(p, clip, mode, loops, bits, norm, out, hq, limiter) { exportProgress = it }
-                out.flush()
-            }
-            val done = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
-            resolver.update(uri, done, null, null)
-            return uri
-        } catch (e: Exception) {
-            try { resolver.delete(uri, null, null) } catch (e2: Exception) { }
-            return null
+        return platform.exportWav(name) { os ->
+            val out = BufferedOutputStream(os, 1 shl 16)
+            exported = WavExport.export(p, clip, mode, loops, bits, norm, out, hq, limiter) { exportProgress = it }
+            out.flush()
         }
     }
 
-    override fun onCleared() {
+    /** Aufnahmeknopf: Aufnahme beenden oder (nach Mikrofon-Erlaubnis) starten. */
+    fun toggleVocalRecording() {
+        if (vocalRecording) { finishVocal(); return }
+        platform.withMicPermission { ok ->
+            if (ok) startVocal() else message = "Ohne Mikrofon-Erlaubnis ist keine Aufnahme möglich."
+        }
+    }
+
+    /** Beim endgültigen Schließen aufrufen. */
+    fun dispose() {
         player.stop()
-        super.onCleared()
+        scope.cancel()
     }
 
     companion object {

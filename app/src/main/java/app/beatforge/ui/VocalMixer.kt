@@ -1,9 +1,5 @@
 package app.beatforge.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -20,11 +16,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import app.beatforge.MainViewModel
 import app.beatforge.engine.Project
 import app.beatforge.engine.SoundNames
@@ -47,10 +41,6 @@ private val VOICE_PRESETS = listOf(
 fun VocalTab(vm: MainViewModel, onNext: () -> Unit) {
     val v = vm.version
     val p = vm.project
-    val ctx = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) vm.startVocal() else vm.message = "Ohne Mikrofon-Erlaubnis ist keine Aufnahme möglich."
-    }
 
     Panes(vm.wide, 1f, left = {
         Card {
@@ -58,11 +48,7 @@ fun VocalTab(vm: MainViewModel, onNext: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
                     Modifier.size(64.dp).clip(Corner).background(if (vm.vocalRecording) Danger else Panel2)
-                        .clickable {
-                            if (vm.vocalRecording) vm.finishVocal()
-                            else if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.startVocal()
-                            else launcher.launch(Manifest.permission.RECORD_AUDIO)
-                        },
+                        .clickable { vm.toggleVocalRecording() },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(if (vm.vocalRecording) "■" else "●", color = if (vm.vocalRecording) Color.Black else Danger, fontSize = 24.sp)

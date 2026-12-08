@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "BeatForge"
 include(":app")
+include(":desktop")

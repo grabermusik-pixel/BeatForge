@@ -1,0 +1,31 @@
+name: Mac-App bauen (DMG)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  dmg:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - name: DMG bauen
+        run: |
+          chmod +x gradlew
+          for i in 1 2 3; do
+            if ./gradlew :desktop:packageDmg --stacktrace; then break; fi
+            if [ $i = 3 ]; then exit 1; fi
+            echo "Versuch $i fehlgeschlagen, warte 45 Sekunden"
+            sleep 45
+          done
+          uname -m
+          ls -la desktop/build/compose/binaries/main/dmg/
+      - name: DMG bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: BeatForge-Mac
+          path: desktop/build/compose/binaries/main/dmg/*.dmg

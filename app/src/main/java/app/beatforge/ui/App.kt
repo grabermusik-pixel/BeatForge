@@ -1,7 +1,5 @@
 package app.beatforge.ui
 
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,7 +10,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,16 +26,16 @@ private val TABS = listOf("Start", "Bausteine", "Song", "Gesang", "Mixer", "Expo
 fun App(vm: MainViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var dialog by rememberSaveable { mutableIntStateOf(0) }   // 2 Projekte, 3 Hilfe
-    val ctx = LocalContext.current
 
     LaunchedEffect(Unit) {
         while (true) { vm.tick(); delay(40) }
     }
+    // Meldungen erscheinen kurz als Zeile unter der Kopfleiste
     val msg = vm.message
     LaunchedEffect(msg) {
         if (msg != null) {
-            Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
-            vm.message = null
+            delay(3500)
+            if (vm.message == msg) vm.message = null
         }
     }
 
@@ -49,6 +46,12 @@ fun App(vm: MainViewModel) {
             LaunchedEffect(wide) { vm.showKeys = wide; vm.wide = wide }
             Column(Modifier.fillMaxSize()) {
                 TransportBar(vm, wide)
+                if (msg != null) {
+                    Text(
+                        msg, color = Color.Black, fontSize = 13.sp,
+                        modifier = Modifier.fillMaxWidth().background(Accent).clickable { vm.message = null }.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
                 ExportBanner(vm)
                 if (vm.workshop) {
                     Box(Modifier.weight(1f).fillMaxWidth()) { WorkshopScreen(vm) }
@@ -198,7 +201,6 @@ private fun StartTab(vm: MainViewModel, onDialog: (Int) -> Unit, onNext: () -> U
 
 @Composable
 private fun ExportBanner(vm: MainViewModel) {
-    val ctx = LocalContext.current
     val progress = vm.exportProgress
     val uri = vm.lastExport
     if (progress != null) {
@@ -212,14 +214,8 @@ private fun ExportBanner(vm: MainViewModel) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("Export fertig (Musik/BeatForge)", color = TextCol, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Pill("Teilen") {
-                val send = Intent(Intent.ACTION_SEND)
-                    .setType("audio/x-wav")
-                    .putExtra(Intent.EXTRA_STREAM, uri)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                try { ctx.startActivity(Intent.createChooser(send, "WAV teilen")) } catch (e: Exception) { }
-            }
+            Text("Export fertig (${vm.exportHint})", color = TextCol, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Pill(vm.shareLabel) { vm.shareExport() }
             Pill("✕") { vm.clearExport() }
         }
     }
@@ -293,7 +289,7 @@ private fun ExportTab(vm: MainViewModel) {
             Pill("Exportieren", selected = true, enabled = !busy) { vm.export(mode, loops, bits, norm, hq, limiter) }
             val e = vm.exported
             if (e != null) Label("Zuletzt exportierte Datei: ${db(e.lufs)} LUFS · Spitze ${db(e.truePeak)} dBTP")
-            Label("Loops sind nahtlos wiederholbar und nutzen das gerade gewählte Pattern. Der Song bekommt 4 Sekunden Ausklang. Die Datei landet in Musik/BeatForge; Fortschritt und Teilen erscheinen oben.")
+            Label("Loops sind nahtlos wiederholbar und nutzen das gerade gewählte Pattern. Der Song bekommt 4 Sekunden Ausklang. Die Datei landet in ${vm.exportHint}; der Fortschritt erscheint oben.")
         }
         Card {
             Title("Hinweis zu Spotify")

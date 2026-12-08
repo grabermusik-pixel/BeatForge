@@ -20,7 +20,7 @@ jobs:
           chmod +x gradlew
           # Die Bibliotheks-Server drosseln gelegentlich (Fehler 429): dann kurz warten und erneut versuchen
           for i in 1 2 3 4; do
-            if ./gradlew assembleRelease --stacktrace; then exit 0; fi
+            if ./gradlew :app:assembleRelease :desktop:compileKotlin --stacktrace; then exit 0; fi
             echo "Versuch $i fehlgeschlagen, warte 45 Sekunden"
             sleep 45
           done
