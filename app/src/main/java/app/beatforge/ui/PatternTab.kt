@@ -28,6 +28,18 @@ import app.beatforge.engine.Tracks
 
 private val VIEWS = listOf("Drums", "Bass", "Lead", "Akkorde", "Automation")
 
+private class BlockGroup(val name: String, val tracks: List<Int>)
+
+private val BLOCK_GROUPS = listOf(
+    BlockGroup("Drums", listOf(Tracks.KICK, Tracks.CLAP, Tracks.HAT, Tracks.OPEN_HAT, Tracks.PERC)),
+    BlockGroup("Bass", listOf(Tracks.BASS)),
+    BlockGroup("Melodie", listOf(Tracks.LEAD)),
+    BlockGroup("Akkorde", listOf(Tracks.PAD))
+)
+
+/** Welche Bearbeitungs-Ansicht zu einer Spur gehört. */
+private fun viewFor(track: Int): Int = when (track) { Tracks.BASS -> 1; Tracks.LEAD -> 2; Tracks.PAD -> 3; else -> 0 }
+
 @Composable
 fun PatternTab(vm: MainViewModel, onNext: () -> Unit) {
     val v = vm.version
@@ -40,21 +52,53 @@ fun PatternTab(vm: MainViewModel, onNext: () -> Unit) {
     val openFx: (Int) -> Unit = { fxTrack = it }
 
     // Abspielposition nur zeigen, wenn gerade dieses Pattern läuft
-    val runningPat = if (vm.songMode) p.sections.getOrNull(vm.section)?.pat ?: -1 else p.editPat
-    val playCol = if (vm.step >= 0 && !vm.countIn && runningPat == p.editPat) vm.step else -1
+    val runs = vm.previewMask != 0 || (if (vm.songMode) p.sections.getOrNull(vm.section)?.uses(p.editPat) ?: false else true)
+    val playCol = if (vm.step >= 0 && !vm.countIn && runs) vm.step else -1
     val playBar = if (playCol >= 0) (if (vm.songMode) vm.secBar else vm.bar) and 3 else -1
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        PillRow {
-            Label("Pattern")
-            for (i in 0 until Project.PATTERNS) {
-                Pill(Project.PAT_NAMES[i], selected = p.editPat == i) { vm.selectPattern(i) }
+        // Bausteine nach Instrument: antippen = auswählen und im Takt vorhören
+        Card {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Title("Bausteine")
+                Spacer(Modifier.weight(1f))
+                if (vm.previewMask != 0) Pill("Vorhören aus", selected = true, color = Danger) { vm.stopPreview() }
             }
-            Dropdown("Kopieren nach", Project.PAT_NAMES.toList()) { if (it != p.editPat) vm.copyPatternTo(it) }
-            Pill("Auto", selected = vm.autoEvolve) { vm.toggleAutoEvolve() }
+            for (g in BLOCK_GROUPS) {
+                Text(g.name, color = TextDim, fontSize = 11.sp)
+                for (t in g.tracks) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(Tracks.SHORT[t], Modifier.width(42.dp), color = TrackColors[t], fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        for (k in 0 until Project.PATTERNS) {
+                            val filled = p.pats[k].hasContent(t)
+                            val previewing = vm.previewPat == k && vm.previewMask == (1 shl t)
+                            val editing = p.editPat == k && view == viewFor(t)
+                            Box(
+                                Modifier.weight(1f).height(30.dp).clip(Corner)
+                                    .background(if (previewing) Color.White else if (filled) TrackColors[t] else CellOff)
+                                    .border(2.dp, if (editing) Color.White else Color.Transparent, Corner)
+                                    .clickable { view = viewFor(t); vm.previewBlock(1 shl t, k) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    (if (previewing) "▶" else "") + Project.PAT_NAMES[k],
+                                    color = if (filled || previewing) Color.Black else TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Label("Farbig = Baustein mit Inhalt, grau = noch leer. Ein Tipp wählt den Baustein zum Bearbeiten aus und spielt ihn im Takt zum laufenden Loop oder Song dazu – so hörst du, ob er passt. Nochmal tippen beendet das Vorhören.")
+            PillRow {
+                Label("Baustein ${Project.PAT_NAMES[p.editPat]}")
+                Pill("Alle Drums von ${Project.PAT_NAMES[p.editPat]} vorhören") { view = 0; vm.previewBlock(31, p.editPat) }
+                Dropdown("Ganz kopieren nach", Project.PAT_NAMES.toList()) { if (it != p.editPat) vm.copyPatternTo(it) }
+                Pill("Auto", selected = vm.autoEvolve) { vm.toggleAutoEvolve() }
+            }
         }
         PillRow {
             VIEWS.forEachIndexed { i, name -> Pill(name, selected = view == i) { view = i } }

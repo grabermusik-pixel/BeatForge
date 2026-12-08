@@ -23,7 +23,7 @@ import app.beatforge.engine.Style
 import app.beatforge.engine.WavExport
 import kotlinx.coroutines.delay
 
-private val TABS = listOf("Start", "Pattern", "Song", "Gesang", "Mixer", "Export")
+private val TABS = listOf("Start", "Bausteine", "Song", "Gesang", "Mixer", "Export")
 
 @Composable
 fun App(vm: MainViewModel) {
@@ -168,7 +168,7 @@ private fun StartTab(vm: MainViewModel, onDialog: (Int) -> Unit, onNext: () -> U
                 Pill("Hilfe und Arbeitsablauf") { onDialog(3) }
             }
         }
-        NextStep("Weiter: Pattern bearbeiten", onNext)
+        NextStep("Weiter: Bausteine bauen", onNext)
         if (v < 0) Spacer(Modifier.height(0.dp))
     }
 }
@@ -310,9 +310,9 @@ private fun ProjectsDialog(vm: MainViewModel, onClose: () -> Unit) {
 
 private val HELP = listOf(
     "1 · Idee würfeln oder leer starten" to "„Leeres Projekt“ beginnt ohne Vorlage bei null. Oder: Im Reiter „Start“ auf einen Stil tippen, Tempo und Tonart anpassen. Die App erzeugt vier Patterns (A–D), Mixer-Einstellungen und einen Song-Aufbau. ▶ spielt das aktuelle Pattern als Loop.",
-    "2 · Pattern formen" to "Im Tab „Pattern“ bearbeitest du Drums (tippen: an → Akzent → aus, wischen: mehrere Felder), Bass, Lead und Akkorde. Ein Tipp auf den Spurnamen (auch Kick, Clap, Hi-Hat einzeln) öffnet Klang, Effekte und Automation für genau dieses Instrument. ↻ erfindet nur diese eine Spur neu. „Auto“ verändert während des Loops alle 4 Takte eine Nebenspur.",
+    "2 · Bausteine bauen" to "Im Reiter „Bausteine“ liegen pro Instrument acht Bausteine (A–H). Antippen wählt einen aus und spielt ihn im Takt zum laufenden Stück dazu. Darunter bearbeitest du Drums (tippen: an → Akzent → aus, wischen: mehrere Felder), Bass, Lead und Akkorde. Ein Tipp auf den Spurnamen (auch Kick, Clap, Hi-Hat einzeln) öffnet Klang, Effekte und Automation für genau dieses Instrument. ↻ erfindet nur diese eine Spur neu. „Auto“ verändert während des Loops alle 4 Takte eine Nebenspur.",
     "3 · Melodien einspielen" to "Klavier einblenden (am aufgeklappten Fold erscheint es von selbst). Ziel wählen, unter „Preset“ eine Stimmung aussuchen (Cloudy, Dreamy, Dark, Lo-Fi …), ● Rec einschalten und zum laufenden Loop spielen. „Akkord“ legt auf jede Taste einen passenden Dreiklang, „Arp“ spielt gehaltene Tasten als Tonfolge – Spielweise (auf, ab, auf + ab, Zufall, wie gespielt) und Tempo (1/4 bis 1/32, Triolen) sind wählbar. Aufnahmen rasten auf die Tonart ein.",
-    "4 · Song bauen" to "Im Tab „Song“ eine Vorlage wählen und Abschnitte anpassen: Länge, Pattern, aktive Spuren, Übergang (Riser, Wirbel, Ton-Riser, Stille) und Filterfahrt. Mit „Übergänge“ blenden neue Spuren schon vor dem Wechsel leise ein und alte klingen danach aus, sodass die Abschnitte verschmelzen. Die Phrasen-Hilfe prüft den Aufbau (8/16/32 Takte, Intro/Outro zum Mixen, Break vor dem Drop). „▶ Ab hier“ spielt ab dem gewählten Abschnitt; läuft der Song, springt ein Tipp auf einen Abschnitt direkt dorthin. „Abschnitt wiederholen“ hält ihn in der Schleife.",
+    "4 · Song bauen" to "Im Reiter „Song“ eine Vorlage wählen. Im Raster klebst du die Bausteine A–H je Spur und Abschnitt aneinander (Baustein wählen, Zelle antippen). Die Loop-Leiste darüber wiederholt einen markierten Bereich. Dazu pro Abschnitt: Länge, Übergang (Riser, Wirbel, Ton-Riser, Stille) und Filterfahrt. Mit „Übergänge“ blenden neue Spuren schon vor dem Wechsel leise ein und alte klingen danach aus, sodass die Abschnitte verschmelzen. Die Phrasen-Hilfe prüft den Aufbau (8/16/32 Takte, Intro/Outro zum Mixen, Break vor dem Drop). „▶ Ab hier“ spielt ab dem gewählten Abschnitt; läuft der Song, springt ein Tipp auf einen Abschnitt direkt dorthin.",
     "5 · Gesang" to "Kopfhörer aufsetzen, im Tab „Gesang“ auf Aufnahme tippen. Nach einem Takt Einzähler singst du zum Song. Der Stimm-Modulator verändert Tonhöhe und Charakter auch nachträglich. Wenn der Gesang nicht im Takt sitzt: Latenz-Ausgleich verschieben.",
     "Instrumente bauen" to "Oben auf „Instrumente“ wechseln. Dort entstehen eigene Klänge aus Startpunkten (Keys, Strings, Synth, Bass …) oder aus jedem Werksklang: Klangerzeugung mit bis zu drei Oszillatoren und Wellenform-Morph, Hüllkurve, Filter, zwei LFOs, Mod-Hüllkurve und alle Effekte samt 8-Band-EQ. Eigene Instrumente erscheinen mit ★ in jeder Klang-Auswahl.",
     "6 · Mischen" to "Im Mixer pro Spur: Lautstärke, Mute/Solo, Panorama, Hall, Delay, 8-Band-EQ und Klangauswahl. Unter Pattern → Automation zeichnest du Verläufe für Lautstärke, Filter, Echo und Hall je Spur über 4 Takte. Master: Lautstärke, DJ-Filter, Kompressor.",

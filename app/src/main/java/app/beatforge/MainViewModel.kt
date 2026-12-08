@@ -168,10 +168,50 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         playing = true
     }
 
-    var loopSection by mutableStateOf(false); private set
-    fun toggleLoopSection() { loopSection = !loopSection; engine.loopSection = loopSection }
+    /** Loop-Bereich auf der Song-Zeitleiste (Abschnitte von..bis), -1 = kein Loop. */
+    var loopFrom by mutableIntStateOf(-1); private set
+    var loopTo by mutableIntStateOf(-1); private set
+
+    /** Tipp auf die Loop-Leiste: Bereich beginnen, erweitern oder (Tipp in den Bereich) wieder löschen. */
+    fun tapLoop(i: Int) {
+        when {
+            loopFrom < 0 -> { loopFrom = i; loopTo = i }
+            i < loopFrom -> loopFrom = i
+            i > loopTo -> loopTo = i
+            else -> { loopFrom = -1; loopTo = -1 }
+        }
+        engine.loopFrom = loopFrom; engine.loopTo = loopTo
+    }
+
+    fun clearLoop() { loopFrom = -1; loopTo = -1; engine.loopFrom = -1; engine.loopTo = -1 }
+
+    // -------------------------------------------------------------- Bausteine vorhören
+
+    /** Welche Spuren gerade einen Baustein vorhören (Bitmaske) und welchen. */
+    var previewMask by mutableIntStateOf(0); private set
+    var previewPat by mutableIntStateOf(0); private set
+
+    /**
+     * Baustein antippen: Er wird zum Bearbeiten ausgewählt und spielt im Takt zum laufenden
+     * Arrangement dazu. Nochmal antippen beendet das Vorhören.
+     */
+    fun previewBlock(mask: Int, pattern: Int) {
+        if (previewMask == mask && previewPat == pattern) { stopPreview(); return }
+        if (previewMask == 0) engine.audBase = project.editPat     // im Loop spielen die anderen Spuren weiter wie bisher
+        previewMask = mask; previewPat = pattern
+        engine.audPat = pattern; engine.audMask = mask
+        project.editPat = pattern
+        changed()
+        if (!playing) togglePlay()
+    }
+
+    fun stopPreview() {
+        previewMask = 0
+        engine.audMask = 0; engine.audBase = -1
+    }
 
     private fun stopPlayback() {
+        stopPreview()
         engine.requestStop()
         playing = false
         step = -1; section = -1; countIn = false
@@ -337,7 +377,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun copyPatternTo(target: Int) = edit { project.pats[target].copyFrom(pat) }
 
-    fun selectPattern(i: Int) { project.editPat = i; changed() }
+    fun selectPattern(i: Int) { stopPreview(); project.editPat = i; changed() }
 
     // ------------------------------------------------------------------ Song
 
@@ -431,7 +471,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         engine.vocal = null
         engine.songMode = songMode
         engine.startSection = 0
-        if (loopSection) toggleLoopSection()
+        clearLoop(); stopPreview()
         engine.requestStart(1)
         playing = true
         vocalRecording = true

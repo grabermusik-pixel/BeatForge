@@ -82,6 +82,7 @@ object Generator {
         p.pats[2].copyFrom(a); regenTrack(p, p.pats[2], Tracks.LEAD, rnd); regenTrack(p, p.pats[2], Tracks.BASS, rnd)
         p.pats[3].copyFrom(a); regenTrack(p, p.pats[3], Tracks.HAT, rnd); regenTrack(p, p.pats[3], Tracks.PERC, rnd)
         regenTrack(p, p.pats[3], Tracks.LEAD, rnd)
+        for (i in 4 until Project.PATTERNS) p.pats[i].clear()      // E–H bleiben frei für eigene Ideen
         p.editPat = 0
         p.sections = PhraseHelper.templates(style)[0].build()
     }

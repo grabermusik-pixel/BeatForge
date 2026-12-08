@@ -23,7 +23,16 @@ class Engine(val sr: Int = 44100) {
     @Volatile var limiterOn = true
     /** Song-Modus: bei diesem Abschnitt beginnen / den laufenden Abschnitt wiederholen. */
     @Volatile var startSection = 0
-    @Volatile var loopSection = false
+    /** Loop-Bereich im Song: Abschnitte von..bis werden wiederholt (-1 = aus). */
+    @Volatile var loopFrom = -1
+    @Volatile var loopTo = -1
+    /**
+     * Vorhören: die Spuren in audMask spielen im Takt Baustein audPat zum laufenden Arrangement dazu.
+     * audBase = Baustein, den die übrigen Spuren im Loop-Modus währenddessen weiterspielen (-1 = der bearbeitete).
+     */
+    @Volatile var audMask = 0
+    @Volatile var audPat = 0
+    @Volatile var audBase = -1
     @Volatile var vocal: VocalClip? = null
 
     // Keyboard
@@ -100,6 +109,8 @@ class Engine(val sr: Int = 44100) {
     /** Überblend-Stärke je Spur zwischen zwei Song-Abschnitten (1 = voll da). */
     private val blend = DoubleArray(Tracks.COUNT) { 1.0 }
     private var playedSections = 0
+    /** Welchen Baustein jede Spur gerade spielt (Song: je Abschnitt platziert, Loop: der bearbeitete). */
+    private val trkPat = IntArray(Tracks.COUNT)
     private val sd = DoubleArray(Tracks.COUNT)
     private val dsIn = DoubleArray(Tracks.COUNT)
     private val dsOut = DoubleArray(Tracks.COUNT)
@@ -247,13 +258,14 @@ class Engine(val sr: Int = 44100) {
             var addRev = 0.0
             var addDel = 0.0
             if (pat != null && autoOn) {
-                val ar = pat.autoRev[t]
+                val tpat = p.pats[trkPat[t].coerceIn(0, Project.PATTERNS - 1)]
+                val ar = tpat.autoRev[t]
                 addRev = ar[ai] + (ar[aj] - ar[ai]) * af
-                val ad = pat.autoDel[t]
+                val ad = tpat.autoDel[t]
                 addDel = ad[ai] + (ad[aj] - ad[ai]) * af
-                val a = pat.autoVol[t]
+                val a = p.pats[trkPat[t].coerceIn(0, Project.PATTERNS - 1)].autoVol[t]
                 g *= a[ai] + (a[aj] - a[ai]) * af
-                val f = pat.autoFilt[t]
+                val f = p.pats[trkPat[t].coerceIn(0, Project.PATTERNS - 1)].autoFilt[t]
                 cut = f[ai] + (f[aj] - f[ai]) * af
             }
             val bl = blend[t]
@@ -560,8 +572,13 @@ class Engine(val sr: Int = 44100) {
             if (song) {
                 barInSec++; songBar++
                 if (secIdx < secs.size && barInSec >= secs[secIdx].bars) {
-                    if (loopSection) {
-                        songBar -= secs[secIdx].bars
+                    val lf = loopFrom
+                    if (loopTo == secIdx && lf in 0..secIdx) {
+                        // Loop-Bereich: zurück an den Anfang des markierten Bereichs
+                        var b = 0
+                        for (i in 0 until lf) b += secs[i].bars
+                        songBar = b
+                        secIdx = lf
                         barInSec = 0
                         pos = barsToSamples(p, songBar)
                     } else { secIdx++; barInSec = 0; playedSections++ }
@@ -581,31 +598,53 @@ class Engine(val sr: Int = 44100) {
         }
 
         val sec = if (song) secs[secIdx] else null
-        val pat = p.pats[(sec?.pat ?: p.editPat).coerceIn(0, Project.PATTERNS - 1)]
         var mask = sec?.mask ?: Tracks.ALL
-        if (sec == null) blend.fill(1.0) else {
+        val am = audMask
+        if (sec == null) {
+            blend.fill(1.0)
+            val base = audBase
+            trkPat.fill((if (am != 0 && base >= 0) base else p.editPat).coerceIn(0, Project.PATTERNS - 1))
+        } else {
             // Abschnitte verschmelzen: neue Spuren kommen schon am Ende des alten Abschnitts leise dazu,
             // wegfallende klingen am Anfang des neuen noch aus. Kick und Bass setzen bewusst hart ein.
             val x = minOf(p.blendBars.toDouble(), sec.bars / 2.0)
             val posBars = barInSec + st / 16.0
-            val nextMask = if (loopSection) mask else (secs.getOrNull(secIdx + 1)?.mask ?: 0)
-            val prevMask = if (playedSections > 0 && secIdx > 0) secs[secIdx - 1].mask else mask
+            val looping = loopTo == secIdx && loopFrom in 0..secIdx
+            val nextSec = if (looping) secs[loopFrom] else secs.getOrNull(secIdx + 1)
+            val prevSec = if (playedSections > 0 && secIdx > 0) secs[secIdx - 1] else sec
+            val nextMask = nextSec?.mask ?: 0
+            val prevMask = prevSec.mask
             var eff = 0
             for (t in 0 until Tracks.COUNT) {
                 val bit = 1 shl t
                 var g = 0.0
+                var which = sec.tp[t]
                 if (mask and bit != 0) g = 1.0
                 else if (x > 0.0) {
-                    if (nextMask and bit != 0 && t != Tracks.KICK && t != Tracks.BASS && posBars >= sec.bars - x) g = (posBars - (sec.bars - x) + 0.0625) / x
-                    else if (prevMask and bit != 0 && t != Tracks.KICK && posBars < x) g = 1.0 - posBars / x
+                    if (nextMask and bit != 0 && t != Tracks.KICK && t != Tracks.BASS && posBars >= sec.bars - x) {
+                        g = (posBars - (sec.bars - x) + 0.0625) / x
+                        which = nextSec?.tp?.get(t) ?: -1          // blendet schon mit dem Baustein des nächsten Abschnitts ein
+                    } else if (prevMask and bit != 0 && t != Tracks.KICK && posBars < x) {
+                        g = 1.0 - posBars / x
+                        which = prevSec.tp[t]                       // klingt mit dem Baustein des vorigen Abschnitts aus
+                    }
                 }
+                trkPat[t] = which.coerceIn(0, Project.PATTERNS - 1)
                 blend[t] = g.coerceIn(0.0, 1.0)
                 if (g > 0.0) eff = eff or bit
             }
             mask = eff
         }
+        if (am != 0) {
+            // Vorhören: diese Spuren spielen den gewählten Baustein im Takt dazu
+            val ap = audPat.coerceIn(0, Project.PATTERNS - 1)
+            for (t in 0 until Tracks.COUNT) if (am shr t and 1 == 1) { trkPat[t] = ap; blend[t] = 1.0; mask = mask or (1 shl t) }
+        }
         val bar = if (song) barInSec else loopBar
-        val c = pat.chords[bar and 3]
+        // Akkorde gibt der Baustein der Pad-Spur vor; pausiert das Pad, der des Basses
+        val chordPat = p.pats[trkPat[if (mask and 128 != 0) Tracks.PAD else Tracks.BASS]]
+        val pat = p.pats[trkPat[keyTarget.coerceIn(Tracks.BASS, Tracks.PAD)]]      // Ziel für Keyboard-Aufnahmen
+        val c = chordPat.chords[bar and 3]
         val chordOff = if (c > 3) c - 7 else if (c < 0) 0 else c
         val fillBar = sec != null && sec.fill && barInSec == sec.bars - 1
         val fx = sec?.fx ?: 0
@@ -621,7 +660,7 @@ class Engine(val sr: Int = 44100) {
 
         // Drums
         for (t in 0 until Tracks.DRUMS) {
-            var v = if (mask shr t and 1 == 1 && !silence) pat.drums[t][st] else 0
+            var v = if (mask shr t and 1 == 1 && !silence) p.pats[trkPat[t]].drums[t][st] else 0
             if (roll && style != Style.AMBIENT) {
                 if (t == Tracks.KICK && st >= 12) v = 0
                 if (t == Tracks.CLAP && (st == 8 || st == 10 || st >= 12)) v = if (st >= 12) 2 else 1
@@ -637,7 +676,7 @@ class Engine(val sr: Int = 44100) {
         if (fillBar && st == 0 && (fx == 0 || fx == 1 || fx == 3)) { riserLen = 16 * sps; riserPos = 0.0; riserTone = fx == 3; tonePh = 0.0 }
 
         // Bass
-        val bd = pat.bass[st]
+        val bd = p.pats[trkPat[Tracks.BASS]].bass[st]
         if (bd >= 0 && mask and 32 != 0 && st != suppressBass && !silence) {
             val pr = p.presetFor(Tracks.BASS)
             bassV.trigger(Scales.bassBase(p.root) + Scales.semis(p.scale, bd + chordOff), pr, pr.gateSteps * sps, tone(p, 0))
@@ -645,7 +684,7 @@ class Engine(val sr: Int = 44100) {
         if (st == suppressBass) suppressBass = -1
 
         // Lead
-        val ld = pat.lead[st]
+        val ld = p.pats[trkPat[Tracks.LEAD]].lead[st]
         if (ld >= 0 && mask and 64 != 0 && st != suppressLead && !silence) {
             val pr = p.presetFor(Tracks.LEAD)
             leadV[leadIdx].trigger(Scales.leadBase(p.root) + Scales.semis(p.scale, ld), pr, pr.gateSteps * sps, tone(p, 1))

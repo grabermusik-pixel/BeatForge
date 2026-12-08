@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,6 +19,11 @@ import app.beatforge.engine.Project
 import app.beatforge.engine.Section
 import app.beatforge.engine.Tracks
 
+private val PatColors = listOf(
+    Color(0xFFFFB300), Color(0xFF4DD0E1), Color(0xFFF06292), Color(0xFF9CCC65),
+    Color(0xFFBA68C8), Color(0xFFFF8A65), Color(0xFF64B5F6), Color(0xFFE0E0E0)
+)
+
 private val SectionColors = listOf(
     Color(0xFF546E7A), Color(0xFFFFA726), Color(0xFFEF5350), Color(0xFF42A5F5),
     Color(0xFF78909C), Color(0xFF66BB6A), Color(0xFFAB47BC)
@@ -29,6 +35,7 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
     val p = vm.project
     val secs = p.sections
     val sel = vm.selectedSection.coerceIn(0, maxOf(0, secs.size - 1))
+    var brush by rememberSaveable { mutableIntStateOf(0) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
@@ -51,34 +58,80 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
                 Spacer(Modifier.weight(1f))
                 Label("${p.totalBars()} Takte · ${formatTime(p.songSeconds())} min")
             }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                secs.forEachIndexed { i, s ->
-                    val playingHere = vm.songMode && vm.section == i
-                    Box(
-                        Modifier.width(maxOf(64, s.bars * 6).dp).height(70.dp)
-                            .clip(Corner)
-                            .background(SectionColors[s.type.coerceIn(0, SectionColors.size - 1)].copy(alpha = if (i == sel) 1f else 0.55f))
-                            .border(2.dp, if (i == sel) Color.White else Color.Transparent, Corner)
-                            .clickable {
-                                // läuft der Song, springt die Wiedergabe direkt zum angetippten Abschnitt
-                                if (vm.playing && vm.songMode && !vm.vocalRecording) vm.playFrom(i) else vm.selectedSection = i
-                            }
-                    ) {
-                        if (playingHere) {
-                            val frac = ((vm.secBar * 16 + maxOf(0, vm.step)) / (s.bars * 16f)).coerceIn(0f, 1f)
-                            Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(Color.White.copy(alpha = 0.25f)))
+            // Baustein wählen, dann in die Zellen tippen – Bausteine aneinanderkleben wie Clips
+            Label("Baustein wählen und ins Raster tippen")
+            PillRow {
+                Pill("Leer", selected = brush == -1) { brush = -1 }
+                for (k in 0 until Project.PATTERNS) {
+                    Pill(Project.PAT_NAMES[k], selected = brush == k, color = PatColors[k]) { brush = k }
+                }
+            }
+            Row {
+                Column(Modifier.width(46.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Box(Modifier.height(18.dp).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                        Text("Loop", color = Accent, fontSize = 11.sp)
+                    }
+                    Box(Modifier.height(56.dp))
+                    for (t in 0 until Tracks.COUNT) {
+                        Box(Modifier.height(28.dp).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                            Text(Tracks.SHORT[t], color = TrackColors[t], fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
-                        Column(Modifier.padding(6.dp)) {
-                            Text(Section.TYPES[s.type], color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text("${s.bars} Takte", color = Color.White, fontSize = 11.sp, maxLines = 1)
-                            Text("Pattern ${Project.PAT_NAMES[s.pat]}" + (if (s.fill) " ⤴" else ""), color = Color.White, fontSize = 10.sp, maxLines = 1)
+                    }
+                }
+                Row(
+                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    secs.forEachIndexed { i, s ->
+                        val playingHere = vm.songMode && vm.section == i
+                        val inLoop = vm.loopFrom >= 0 && i >= vm.loopFrom && i <= vm.loopTo
+                        Column(Modifier.width(maxOf(52, s.bars * 5).dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            // Loop-Leiste über der Zeitleiste
+                            Box(
+                                Modifier.fillMaxWidth().height(18.dp).clip(Corner)
+                                    .background(if (inLoop) Accent else Panel2)
+                                    .clickable { vm.tapLoop(i) }
+                            )
+                            Box(
+                                Modifier.fillMaxWidth().height(56.dp).clip(Corner)
+                                    .background(SectionColors[s.type.coerceIn(0, SectionColors.size - 1)].copy(alpha = if (i == sel) 1f else 0.55f))
+                                    .border(2.dp, if (i == sel) Color.White else Color.Transparent, Corner)
+                                    .clickable {
+                                        // läuft der Song, springt die Wiedergabe direkt zum angetippten Abschnitt
+                                        if (vm.playing && vm.songMode && !vm.vocalRecording) vm.playFrom(i) else vm.selectedSection = i
+                                    }
+                            ) {
+                                if (playingHere) {
+                                    val frac = ((vm.secBar * 16 + maxOf(0, vm.step)) / (s.bars * 16f)).coerceIn(0f, 1f)
+                                    Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(Color.White.copy(alpha = 0.25f)))
+                                }
+                                Column(Modifier.padding(4.dp)) {
+                                    Text(Section.TYPES[s.type], color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Text("${s.bars} T" + (if (s.fill) " ⤴" else ""), color = Color.White, fontSize = 10.sp, maxLines = 1)
+                                }
+                            }
+                            for (t in 0 until Tracks.COUNT) {
+                                val c = s.tp[t]
+                                Box(
+                                    Modifier.fillMaxWidth().height(28.dp).clip(Corner)
+                                        .background(if (c >= 0) PatColors[c.coerceIn(0, PatColors.size - 1)] else CellOff)
+                                        .clickable {
+                                            vm.selectedSection = i
+                                            vm.edit { s.tp[t] = if (s.tp[t] == brush && brush >= 0) -1 else brush }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (c >= 0) Text(
+                                        if (t == Tracks.VOCAL) "an" else Project.PAT_NAMES[c.coerceIn(0, Project.PATTERNS - 1)],
+                                        color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
+            Label("Jede Zeile ist eine Spur, jede Spalte ein Abschnitt. So spielt z. B. der Bass schon Baustein B, während die Drums bei A bleiben. Nochmal tippen entfernt den Baustein. Loop-Leiste oben: Abschnitte antippen, um einen Bereich zu markieren, der wiederholt wird; Tipp in den Bereich löscht ihn.")
             Label("Übergänge: Spuren blenden zwischen den Abschnitten ineinander")
             PillRow {
                 Pill("Hart", selected = p.blendBars == 0) { vm.edit { p.blendBars = 0 } }
@@ -89,7 +142,10 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
             }
             PillRow {
                 Pill("▶ Ab hier", enabled = secs.isNotEmpty() && !vm.vocalRecording) { vm.playFrom(sel) }
-                Pill("Abschnitt wiederholen", selected = vm.loopSection) { vm.toggleLoopSection() }
+                Pill("Diesen Abschnitt loopen", selected = vm.loopFrom == sel && vm.loopTo == sel) {
+                    if (vm.loopFrom == sel && vm.loopTo == sel) vm.clearLoop() else { vm.clearLoop(); vm.tapLoop(sel) }
+                }
+                Pill("Loop aus", enabled = vm.loopFrom >= 0) { vm.clearLoop() }
             }
             PillRow {
                 Pill("+ Abschnitt") { vm.addSection() }
@@ -114,20 +170,14 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
                 PillRow {
                     for (len in Section.LENGTHS) Pill("$len", selected = s.bars == len) { vm.edit { s.bars = len } }
                 }
-                Label("Pattern")
+                Label("Ganze Spalte füllen")
                 PillRow {
-                    for (i in 0 until Project.PATTERNS) Pill(Project.PAT_NAMES[i], selected = s.pat == i) { vm.edit { s.pat = i } }
-                }
-                Label("Aktive Spuren")
-                PillRow {
-                    for (t in 0 until Tracks.COUNT) {
-                        Pill(Tracks.SHORT[t], selected = s.mask shr t and 1 == 1, color = TrackColors[t]) {
-                            vm.edit { s.mask = s.mask xor (1 shl t) }
-                        }
+                    for (i in 0 until Project.PATTERNS) {
+                        Pill("Alle auf ${Project.PAT_NAMES[i]}", color = PatColors[i]) { vm.edit { s.setAll(i, if (s.mask == 0) Tracks.ALL else s.mask) } }
                     }
                 }
                 PillRow {
-                    Pill("Spuren-Vorschlag") { vm.edit { s.mask = PhraseHelper.defaultMask(s.type, p.style) } }
+                    Pill("Spuren-Vorschlag") { vm.edit { s.setAll(s.pat, PhraseHelper.defaultMask(s.type, p.style)) } }
                     Pill("Übergang am Ende", selected = s.fill) { vm.edit { s.fill = !s.fill } }
                 }
                 if (s.fill) {

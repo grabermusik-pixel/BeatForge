@@ -125,6 +125,15 @@ class Pat {
         for (t in autoVol.indices) { autoVol[t].fill(1f); autoFilt[t].fill(1f); autoDel[t].fill(0f); autoRev[t].fill(0f) }
     }
 
+    /** Hat diese Spur in diesem Baustein Inhalt? */
+    fun hasContent(track: Int): Boolean = when (track) {
+        in 0 until Tracks.DRUMS -> drums[track].any { it > 0 }
+        Tracks.BASS -> bass.any { it >= 0 }
+        Tracks.LEAD -> lead.any { it >= 0 }
+        Tracks.PAD -> chords.any { it >= 0 }
+        else -> false
+    }
+
     fun hasAuto(track: Int): Boolean = autoVol[track].any { it < 0.999f } || autoFilt[track].any { it < 0.999f } ||
         autoDel[track].any { it > 0.001f } || autoRev[track].any { it > 0.001f }
 
@@ -140,15 +149,37 @@ class Pat {
 class Section(
     @Volatile var type: Int,
     @Volatile var bars: Int,
-    @Volatile var pat: Int,
-    @Volatile var mask: Int,
+    pat: Int,
+    mask: Int,
     @Volatile var fill: Boolean = false,
     /** Filterfahrt über den Abschnitt: 0 = aus, 1 = öffnet, 2 = schließt. */
     @Volatile var sweep: Int = 0,
     /** Art des Übergangs-Effekts (nur wenn fill an ist), siehe FX. */
     @Volatile var fx: Int = 0
 ) {
-    fun copy() = Section(type, bars, pat, mask, fill, sweep, fx)
+    /**
+     * Platzierte Bausteine wie in einer Clip-Ansicht: je Spur der Baustein (0 = A, 1 = B …)
+     * oder -1, wenn die Spur in diesem Abschnitt pausiert. Beim Gesang zählt nur an/aus.
+     */
+    val tp = IntArray(Tracks.COUNT) { if (mask shr it and 1 == 1) pat else -1 }
+
+    /** Aktive Spuren als Bitmaske. */
+    val mask: Int get() { var m = 0; for (t in tp.indices) if (tp[t] >= 0) m = m or (1 shl t); return m }
+
+    /** Der am häufigsten benutzte Baustein (für Anzeige und Tipps). */
+    val pat: Int get() {
+        var best = 0
+        var bestCount = -1
+        for (i in 0 until Project.PATTERNS) { val c = tp.count { it == i }; if (c > bestCount) { bestCount = c; best = i } }
+        return best
+    }
+
+    fun uses(pattern: Int): Boolean = tp.any { it == pattern }
+
+    /** Alle Spuren der Maske auf einen Baustein setzen, die übrigen pausieren. */
+    fun setAll(pattern: Int, mask: Int) { for (t in tp.indices) tp[t] = if (mask shr t and 1 == 1) pattern else -1 }
+
+    fun copy() = Section(type, bars, 0, 0, fill, sweep, fx).also { tp.copyInto(it.tp) }
 
     companion object {
         val TYPES = arrayOf("Intro", "Aufbau", "Drop", "Break", "Outro", "Vers", "Refrain")
@@ -310,7 +341,7 @@ class Project {
             }
         }
         if (userInst.isNotEmpty()) append(";inst=").append(Patch.encode(userInst))
-        append(";song=").append(sections.joinToString(",") { "${it.type}:${it.bars}:${it.pat}:${it.mask}:${if (it.fill) 1 else 0}:${it.sweep}:${it.fx}" })
+        append(";song=").append(sections.joinToString(",") { "${it.type}:${it.bars}:${it.pat}:${it.mask}:${if (it.fill) 1 else 0}:${it.sweep}:${it.fx}:${it.tp.joinToString("") { v -> if (v < 0) "-" else PAT_NAMES[v.coerceIn(0, PATTERNS - 1)] }}" })
         append(";vol=").append(vol.joinToString(","))
         append(";pan=").append(pan.joinToString(","))
         append(";rev=").append(rev.joinToString(","))
@@ -330,12 +361,12 @@ class Project {
     }
 
     companion object {
-        const val PATTERNS = 4
+        const val PATTERNS = 8
         const val USER_BASE = 100
         const val EQ_BANDS = 8
         val EQ_FREQS = doubleArrayOf(60.0, 150.0, 400.0, 1000.0, 2400.0, 5000.0, 9000.0, 14000.0)
         val EQ_LABELS = arrayOf("60", "150", "400", "1k", "2,4k", "5k", "9k", "14k")
-        val PAT_NAMES = arrayOf("A", "B", "C", "D")
+        val PAT_NAMES = arrayOf("A", "B", "C", "D", "E", "F", "G", "H")
 
         fun parse(text: String?): Project? {
             if (text.isNullOrBlank()) return null
@@ -369,6 +400,7 @@ class Project {
                 }
                 for (i in p.pats.indices) {
                     val pt = p.pats[i]
+                    if (!m.containsKey("p${i}bass")) { pt.clear(); continue }      // ältere Projekte hatten nur A–D
                     for (t in pt.drums.indices) ints("p${i}d$t", pt.drums[t], 0, 2)
                     ints("p${i}bass", pt.bass, -1, Pat.DEGREES - 1)
                     ints("p${i}lead", pt.lead, -1, Pat.DEGREES - 1)
@@ -391,7 +423,12 @@ class Project {
                         f[4] == "1",
                         f[5].toInt().coerceIn(0, 2),
                         (f.getOrNull(6)?.toIntOrNull() ?: 0).coerceIn(0, 4)
-                    )
+                    ).also { sec ->
+                        val clips = f.getOrNull(7)
+                        if (clips != null && clips.length == Tracks.COUNT) {
+                            for (t in 0 until Tracks.COUNT) sec.tp[t] = if (clips[t] == '-') -1 else (clips[t] - 'A').coerceIn(0, PATTERNS - 1)
+                        }
+                    }
                 }
                 floats("vol", p.vol, 0f, 1f); floats("pan", p.pan, -1f, 1f)
                 floats("rev", p.rev, 0f, 1f); floats("del", p.del, 0f, 1f)
