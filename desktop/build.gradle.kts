@@ -17,7 +17,10 @@ kotlin {
 }
 
 dependencies {
-    implementation(compose.desktop.currentOs)
+    // Mac-Bibliotheken für beide Prozessor-Arten; so lässt sich das Programm auch auf einem
+    // Linux-Rechner in der Cloud für den Mac zusammenbauen
+    implementation(compose.desktop.macos_arm64)
+    implementation(compose.desktop.macos_x64)
     implementation(compose.material3)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
 }
