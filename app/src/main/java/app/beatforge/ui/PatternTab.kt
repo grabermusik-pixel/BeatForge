@@ -64,6 +64,10 @@ fun PatternTab(vm: MainViewModel, onNext: () -> Unit) {
                 Spacer(Modifier.weight(1f))
                 if (vm.previewMask != 0) Pill("Vorhören aus", selected = true, color = Danger) { vm.stopPreview() }
             }
+            PillRow {
+                Label("Vorhören")
+                Segment(listOf("Nur der Baustein", "Mit dem Stück"), if (vm.previewSolo) 0 else 1) { vm.pickPreviewSolo(it == 0) }
+            }
             for (g in BLOCK_GROUPS) {
                 Text(g.name, color = TextDim, fontSize = 11.sp)
                 for (t in g.tracks) {
@@ -89,7 +93,7 @@ fun PatternTab(vm: MainViewModel, onNext: () -> Unit) {
                     }
                 }
             }
-            Label("Farbig = Baustein mit Inhalt, grau = noch leer. Ein Tipp wählt den Baustein zum Bearbeiten aus und spielt ihn im Takt zum laufenden Loop oder Song dazu – so hörst du, ob er passt. Nochmal tippen beendet das Vorhören.")
+            Label("Farbig = Baustein mit Inhalt, grau = noch leer. Ein Tipp wählt den Baustein zum Bearbeiten aus und spielt ihn vor: bei „Nur der Baustein“ allein, bei „Mit dem Stück“ im Takt zum laufenden Loop oder Song, damit du hörst, ob er passt. Nochmal tippen beendet das Vorhören.")
             PillRow {
                 Label("Baustein ${Project.PAT_NAMES[p.editPat]}")
                 Pill("Alle Drums von ${Project.PAT_NAMES[p.editPat]} vorhören") { view = 0; vm.previewBlock(31, p.editPat) }

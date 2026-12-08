@@ -192,6 +192,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Welche Spuren gerade einen Baustein vorhören (Bitmaske) und welchen. */
     var previewMask by mutableIntStateOf(0); private set
     var previewPat by mutableIntStateOf(0); private set
+    /** true = nur der Baustein allein, false = zusammen mit dem laufenden Stück. */
+    var previewSolo by mutableStateOf(true); private set
+    private var previewStartedPlayback = false
+
+    fun pickPreviewSolo(solo: Boolean) { previewSolo = solo; engine.audSolo = solo }
 
     /**
      * Baustein antippen: Er wird zum Bearbeiten ausgewählt und spielt im Takt zum laufenden
@@ -201,15 +206,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (previewMask == mask && previewPat == pattern) { stopPreview(); return }
         if (previewMask == 0) engine.audBase = project.editPat     // im Loop spielen die anderen Spuren weiter wie bisher
         previewMask = mask; previewPat = pattern
+        engine.audSolo = previewSolo
         engine.audPat = pattern; engine.audMask = mask
         project.editPat = pattern
         changed()
-        if (!playing) togglePlay()
+        if (!playing) { togglePlay(); previewStartedPlayback = true }
     }
 
     fun stopPreview() {
+        val stopToo = previewStartedPlayback && previewMask != 0
         previewMask = 0
+        previewStartedPlayback = false
         engine.audMask = 0; engine.audBase = -1
+        // hat das Vorhören die Wiedergabe gestartet, endet sie auch wieder damit
+        if (stopToo && playing && !vocalRecording) { engine.requestStop(); playing = false; step = -1; section = -1; countIn = false }
     }
 
     private fun stopPlayback() {

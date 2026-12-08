@@ -33,6 +33,8 @@ class Engine(val sr: Int = 44100) {
     @Volatile var audMask = 0
     @Volatile var audPat = 0
     @Volatile var audBase = -1
+    /** true = beim Vorhören schweigen alle anderen Spuren (nur der Baustein allein). */
+    @Volatile var audSolo = false
     @Volatile var vocal: VocalClip? = null
 
     // Keyboard
@@ -639,6 +641,7 @@ class Engine(val sr: Int = 44100) {
             // Vorhören: diese Spuren spielen den gewählten Baustein im Takt dazu
             val ap = audPat.coerceIn(0, Project.PATTERNS - 1)
             for (t in 0 until Tracks.COUNT) if (am shr t and 1 == 1) { trkPat[t] = ap; blend[t] = 1.0; mask = mask or (1 shl t) }
+            if (audSolo) mask = am
         }
         val bar = if (song) barInSec else loopBar
         // Akkorde gibt der Baustein der Pad-Spur vor; pausiert das Pad, der des Basses
