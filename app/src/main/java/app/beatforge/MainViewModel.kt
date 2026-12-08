@@ -438,6 +438,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // -------------------------------------------------------------- Keyboard
 
     fun audition(track: Int, midi: Int) = engine.audition(track, midi)
+    fun fireShot(kind: Int) = engine.fireShot(kind)
     fun keyDown(midi: Int) = engine.noteOn(midi)
     fun keyUp(midi: Int) = engine.noteOff(midi)
     private fun releaseAllKeys() { for (m in 0..127) engine.noteOff(m) }

@@ -796,6 +796,108 @@ internal class Chorus(private val sr: Double) {
     }
 }
 
+/** Namen der One-Shots (Index 0 = keiner). */
+object OneShots {
+    val NAMES = arrayOf(
+        "Kein", "Einschlag", "Crash-Becken", "Downlifter", "Rausch-Riser", "Sub-Drop",
+        "Laser", "Rückwärts-Becken", "Rave-Horn", "Tom-Wirbel", "Hall-Clap", "Rausch-Stoß"
+    )
+}
+
+/** Ein einmalig abgefeuerter Effekt-Klang (One-Shot), komplett berechnet. */
+internal class OneShot(private val sr: Double, private val noise: Noise) {
+    var active = false
+        private set
+    /** Wie viel davon in den Hall geht. */
+    var rev = 0.25
+        private set
+    private val f = Svf(sr)
+    private var type = 0
+    private var t = 0
+    private var len = 1
+    private var ph = 0.0
+    private var ph2 = 0.0
+
+    /** barSamples = Länge eines Takts, damit Riser und Wirbel zum Tempo passen. */
+    fun trig(kind: Int, barSamples: Double) {
+        type = kind
+        t = 0; ph = 0.0; ph2 = 0.0
+        len = when (kind) {
+            1 -> (sr * 2.5).toInt()
+            2 -> (sr * 3.0).toInt()
+            3, 4 -> barSamples.toInt()
+            5 -> (sr * 1.2).toInt()
+            6 -> (sr * 0.25).toInt()
+            7 -> (barSamples / 2).toInt()
+            8 -> (sr * 0.6).toInt()
+            9 -> (barSamples / 4).toInt()
+            10 -> (sr * 0.5).toInt()
+            else -> (sr * 0.35).toInt()
+        }.coerceAtLeast(64)
+        rev = when (kind) { 10 -> 0.9; 2, 7 -> 0.35; 6, 9 -> 0.3; else -> 0.25 }
+        when (kind) {
+            1, 2, 7 -> f.set(6000.0, 0.8)
+            8 -> f.set(2600.0, 1.0)
+            10 -> f.set(1400.0, 1.5)
+            11 -> f.set(2000.0, 1.2)
+        }
+        active = true
+    }
+
+    fun next(): Double {
+        if (!active) return 0.0
+        val x = t.toDouble() / len            // 0 .. 1
+        val ts = t / sr                       // Sekunden
+        val s: Double = when (type) {
+            1 -> {
+                val e = exp(-ts / 0.35)
+                ph += (38.0 + 30.0 * e) / sr; if (ph >= 1.0) ph -= 1.0
+                sin(TWO_PI * ph) * e * 0.55 + f.hp(noise.next()) * exp(-ts / 0.7) * 0.18
+            }
+            2 -> f.hp(noise.next()) * exp(-ts / 0.9) * 0.3
+            3 -> {
+                if (t and 31 == 0) f.set(8000.0 * Math.pow(2.0, -x * 4.5), 2.0)
+                f.bp(noise.next()) * Math.pow(1.0 - x, 1.5) * 0.4
+            }
+            4 -> {
+                if (t and 31 == 0) f.set(300.0 * Math.pow(2.0, x * 4.5), 2.0)
+                f.bp(noise.next()) * x * x * 0.35
+            }
+            5 -> {
+                ph += 120.0 * Math.pow(2.0, -x * 2.0) / sr; if (ph >= 1.0) ph -= 1.0
+                sin(TWO_PI * ph) * (1.0 - x) * 0.6
+            }
+            6 -> {
+                ph += 3000.0 * Math.pow(2.0, -x * 4.0) / sr; if (ph >= 1.0) ph -= 1.0
+                sin(TWO_PI * ph) * (1.0 - x) * 0.3
+            }
+            7 -> f.hp(noise.next()) * exp((x - 1.0) * 5.0) * 0.32
+            8 -> {
+                val bend = 1.0 - 0.06 * x
+                ph += 220.0 * bend / sr; if (ph >= 1.0) ph -= 1.0
+                ph2 += 330.0 * bend / sr; if (ph2 >= 1.0) ph2 -= 1.0
+                f.lp((2.0 * ph - 1.0) + (2.0 * ph2 - 1.0)) * Math.sqrt(1.0 - x) * 0.22
+            }
+            9 -> {
+                val seg = (x * 4.0).toInt().coerceIn(0, 3)
+                val tl = (x * 4.0 - seg) * len / 4.0 / sr
+                val fr = doubleArrayOf(200.0, 160.0, 130.0, 100.0)[seg] * (1.0 + 0.5 * exp(-tl / 0.01))
+                ph += fr / sr; if (ph >= 1.0) ph -= 1.0
+                sin(TWO_PI * ph) * exp(-tl / 0.09) * 0.6
+            }
+            10 -> {
+                val env = if (ts < 0.032) exp(-(ts % 0.0107) / 0.0035) else exp(-(ts - 0.032) / 0.12)
+                f.bp(noise.next()) * env * 0.9
+            }
+            else -> f.bp(noise.next()) * exp(-ts / 0.07) * 0.8
+        }
+        if (++t >= len) active = false
+        // kurzes Ausblenden am Ende gegen Knackser
+        val tail = len - t
+        return if (tail < 200) s * tail / 200.0 else s
+    }
+}
+
 /** Ping-Pong-Delay im Songtempo. */
 internal class PingPong(sr: Int) {
     private val n = sr * 2

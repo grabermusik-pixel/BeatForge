@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.beatforge.MainViewModel
+import app.beatforge.engine.OneShots
 import app.beatforge.engine.Pat
 import app.beatforge.engine.Project
 import app.beatforge.engine.Scales
@@ -100,6 +101,16 @@ fun PatternTab(vm: MainViewModel, onNext: () -> Unit) {
                 Dropdown("Ganz kopieren nach", Project.PAT_NAMES.toList()) { if (it != p.editPat) vm.copyPatternTo(it) }
                 Pill("Auto", selected = vm.autoEvolve) { vm.toggleAutoEvolve() }
             }
+        }
+        Card {
+            Title("One-Shots")
+            for (row in (1 until OneShots.NAMES.size).chunked(3)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (k in row) Pill(OneShots.NAMES[k], Modifier.weight(1f)) { vm.fireShot(k) }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            Label("Einzelne Effekt-Klänge zum Antippen – auch während das Stück läuft. Fest einbauen kannst du sie im Reiter „Song“: dort pro Abschnitt einen One-Shot für den Anfang wählen.")
         }
     }, right = {
         PillRow {

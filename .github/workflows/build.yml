@@ -14,10 +14,17 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
       - name: APK bauen
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --stacktrace
+          # Die Bibliotheks-Server drosseln gelegentlich (Fehler 429): dann kurz warten und erneut versuchen
+          for i in 1 2 3 4; do
+            if ./gradlew assembleRelease --stacktrace; then exit 0; fi
+            echo "Versuch $i fehlgeschlagen, warte 45 Sekunden"
+            sleep 45
+          done
+          exit 1
       - name: APK prüfen (Signatur und Angaben)
         run: |
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)

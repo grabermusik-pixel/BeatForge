@@ -155,7 +155,9 @@ class Section(
     /** Filterfahrt über den Abschnitt: 0 = aus, 1 = öffnet, 2 = schließt. */
     @Volatile var sweep: Int = 0,
     /** Art des Übergangs-Effekts (nur wenn fill an ist), siehe FX. */
-    @Volatile var fx: Int = 0
+    @Volatile var fx: Int = 0,
+    /** One-Shot, der am Anfang des Abschnitts einmal erklingt (0 = keiner), siehe OneShots.NAMES. */
+    @Volatile var shot: Int = 0
 ) {
     /**
      * Platzierte Bausteine wie in einer Clip-Ansicht: je Spur der Baustein (0 = A, 1 = B …)
@@ -179,7 +181,7 @@ class Section(
     /** Alle Spuren der Maske auf einen Baustein setzen, die übrigen pausieren. */
     fun setAll(pattern: Int, mask: Int) { for (t in tp.indices) tp[t] = if (mask shr t and 1 == 1) pattern else -1 }
 
-    fun copy() = Section(type, bars, 0, 0, fill, sweep, fx).also { tp.copyInto(it.tp) }
+    fun copy() = Section(type, bars, 0, 0, fill, sweep, fx, shot).also { tp.copyInto(it.tp) }
 
     companion object {
         val TYPES = arrayOf("Intro", "Aufbau", "Drop", "Break", "Outro", "Vers", "Refrain")
@@ -341,7 +343,7 @@ class Project {
             }
         }
         if (userInst.isNotEmpty()) append(";inst=").append(Patch.encode(userInst))
-        append(";song=").append(sections.joinToString(",") { "${it.type}:${it.bars}:${it.pat}:${it.mask}:${if (it.fill) 1 else 0}:${it.sweep}:${it.fx}:${it.tp.joinToString("") { v -> if (v < 0) "-" else PAT_NAMES[v.coerceIn(0, PATTERNS - 1)] }}" })
+        append(";song=").append(sections.joinToString(",") { "${it.type}:${it.bars}:${it.pat}:${it.mask}:${if (it.fill) 1 else 0}:${it.sweep}:${it.fx}:${it.tp.joinToString("") { v -> if (v < 0) "-" else PAT_NAMES[v.coerceIn(0, PATTERNS - 1)] }}:${it.shot}" })
         append(";vol=").append(vol.joinToString(","))
         append(";pan=").append(pan.joinToString(","))
         append(";rev=").append(rev.joinToString(","))
@@ -424,6 +426,7 @@ class Project {
                         f[5].toInt().coerceIn(0, 2),
                         (f.getOrNull(6)?.toIntOrNull() ?: 0).coerceIn(0, 4)
                     ).also { sec ->
+                        sec.shot = (f.getOrNull(8)?.toIntOrNull() ?: 0).coerceIn(0, OneShots.NAMES.size - 1)
                         val clips = f.getOrNull(7)
                         if (clips != null && clips.length == Tracks.COUNT) {
                             for (t in 0 until Tracks.COUNT) sec.tp[t] = if (clips[t] == '-') -1 else (clips[t] - 'A').coerceIn(0, PATTERNS - 1)

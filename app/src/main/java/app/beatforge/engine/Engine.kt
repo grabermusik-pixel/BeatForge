@@ -74,6 +74,8 @@ class Engine(val sr: Int = 44100) {
     private val leadV = Array(4) { Voice(srD) }
     private val padV = Array(8) { Voice(srD) }
     private val keyV = Array(6) { Voice(srD) }
+    private val shots = Array(4) { OneShot(srD, noise) }
+    private var shotIdx = 0
     private var leadIdx = 0
     private var padIdx = 0
     private var keyIdx = 0
@@ -188,6 +190,8 @@ class Engine(val sr: Int = 44100) {
     fun requestStop() { cmdStop = true }
     fun noteOn(midi: Int) { events.add(0x10000 or midi) }
     fun noteOff(midi: Int) { events.add(0x20000 or midi) }
+    /** One-Shot sofort abfeuern (siehe OneShots.NAMES). */
+    fun fireShot(kind: Int) { events.add(0x40000 or (kind and 0xFF)) }
     /** Kurzes Vorhören eines Tons mit dem Klang der Spur (beim Setzen von Noten). */
     fun audition(track: Int, midi: Int) { events.add(0x30000 or (track shl 8) or (midi and 0xFF)) }
 
@@ -437,10 +441,15 @@ class Engine(val sr: Int = 44100) {
             val revIn = k * rv[0] + c * rv[1] + h * rv[2] + o * rv[3] + pc * rv[4] + b * rv[5] + l * rv[6] + pm * rv[7] + vs * rv[8]
             val delIn = k * dl[0] + c * dl[1] + h * dl[2] + o * dl[3] + pc * dl[4] + b * dl[5] + l * dl[6] + pm * dl[7] + vs * dl[8]
 
+            // One-Shots: gehen direkt in die Summe und anteilig in den Hall
+            var shotMix = 0.0
+            var shotRev = 0.0
+            for (o in shots) if (o.active) { val x = o.next(); shotMix += x; shotRev += x * o.rev }
+
             delay.process(delIn)
-            reverb.process(revIn + (delay.outL + delay.outR) * 0.15)
-            left += delay.outL + reverb.outL
-            right += delay.outR + reverb.outR
+            reverb.process(revIn + shotRev + (delay.outL + delay.outR) * 0.15)
+            left += delay.outL + reverb.outL + shotMix
+            right += delay.outR + reverb.outR + shotMix
 
             // Übergangs-Rauschen
             if (riserPos >= 0.0) {
@@ -653,6 +662,7 @@ class Engine(val sr: Int = 44100) {
         val fx = sec?.fx ?: 0
         val roll = fillBar && (fx == 0 || fx == 2)
         val silence = fillBar && fx == 4 && st >= 12
+        if (sec != null && st == 0 && barInSec == 0 && sec.shot > 0) shot(p, sec.shot)
         if (st == 0 && impactPending) { impactPending = false; boomEnv = 1.0; boomPh = 0.0; crashEnv = 1.0 }
         if (fillBar && st == 15) impactPending = true
         if (silence && st == 12) { bassV.release(); for (v in leadV) v.release(); for (v in padV) v.release() }
@@ -742,6 +752,7 @@ class Engine(val sr: Int = 44100) {
             when (e shr 16) {
                 1 -> keyDown(p, midi)
                 2 -> keyUp(midi)
+                4 -> shot(p, midi)
                 else -> {
                     val tr = (e shr 8) and 0xFF
                     val pr = when (tr) {
@@ -756,6 +767,12 @@ class Engine(val sr: Int = 44100) {
                 }
             }
         }
+    }
+
+    private fun shot(p: Project, kind: Int) {
+        if (kind <= 0 || kind >= OneShots.NAMES.size) return
+        shots[shotIdx].trig(kind, srD * 240.0 / p.bpm)
+        shotIdx = (shotIdx + 1) and 3
     }
 
     private fun keyPreset(p: Project): Preset = when (keyTarget) {

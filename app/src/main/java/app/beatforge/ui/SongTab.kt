@@ -9,15 +9,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.beatforge.MainViewModel
+import app.beatforge.engine.OneShots
 import app.beatforge.engine.PhraseHelper
 import app.beatforge.engine.Project
 import app.beatforge.engine.Section
 import app.beatforge.engine.Tracks
+
+private const val NO_DRAG = -99
 
 private val PatColors = listOf(
     Color(0xFFFFB300), Color(0xFF4DD0E1), Color(0xFFF06292), Color(0xFF9CCC65),
@@ -36,6 +48,13 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
     val secs = p.sections
     val sel = vm.selectedSection.coerceIn(0, maxOf(0, secs.size - 1))
     var brush by rememberSaveable { mutableIntStateOf(0) }
+    // Ziehen und Ablegen: welcher Baustein gerade gezogen wird, wie weit, und über welcher Zelle er schwebt
+    var dragK by remember { mutableIntStateOf(NO_DRAG) }
+    var dragDelta by remember { mutableStateOf(Offset(0f, 0f)) }
+    var dragStart by remember { mutableStateOf(Offset(0f, 0f)) }
+    var hover by remember { mutableIntStateOf(-1) }
+    val chipPos = remember { HashMap<Int, Offset>() }
+    val cellBounds = remember { HashMap<Int, Rect>() }      // Schlüssel: Abschnitt * 16 + Spur
 
     Panes(vm.wide, 1.6f, left = {
         Card {
@@ -56,11 +75,55 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
                 Label("${p.totalBars()} Takte · ${formatTime(p.songSeconds())} min")
             }
             // Baustein wählen, dann in die Zellen tippen – Bausteine aneinanderkleben wie Clips
-            Label("Baustein wählen und ins Raster tippen")
-            PillRow {
-                Pill("Leer", selected = brush == -1) { brush = -1 }
-                for (k in 0 until Project.PATTERNS) {
-                    Pill(Project.PAT_NAMES[k], selected = brush == k, color = PatColors[k]) { brush = k }
+            Label("Baustein ins Raster ziehen – oder antippen und dann Zellen tippen")
+            // Palette: jeder Baustein lässt sich mit dem Finger auf eine Zelle im Raster ziehen
+            Row(Modifier.fillMaxWidth().zIndex(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (k in -1 until Project.PATTERNS) {
+                    val dragging = dragK == k
+                    Box(
+                        Modifier.weight(1f).height(ControlHeight)
+                            .offset { if (dragging) IntOffset(dragDelta.x.toInt(), dragDelta.y.toInt()) else IntOffset(0, 0) }
+                            .onGloballyPositioned { chipPos[k] = it.positionInWindow() }
+                            .clip(Corner)
+                            .background(if (k < 0) Panel2 else PatColors[k])
+                            .border(2.dp, if (brush == k || dragging) Color.White else Color.Transparent, Corner)
+                            .pointerInput(k) {
+                                detectDragGestures(
+                                    onDragStart = { off ->
+                                        dragK = k
+                                        dragDelta = Offset(0f, 0f)
+                                        dragStart = (chipPos[k] ?: Offset(0f, 0f)) + off
+                                        hover = -1
+                                    },
+                                    onDragEnd = {
+                                        val h = hover
+                                        val list = vm.project.sections
+                                        if (h >= 0 && h / 16 < list.size) {
+                                            val sec = list[h / 16]
+                                            vm.selectedSection = h / 16
+                                            vm.edit { sec.tp[h % 16] = k }
+                                        }
+                                        dragK = NO_DRAG; hover = -1; dragDelta = Offset(0f, 0f)
+                                    },
+                                    onDragCancel = { dragK = NO_DRAG; hover = -1; dragDelta = Offset(0f, 0f) },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragDelta += amount
+                                        val pos = dragStart + dragDelta
+                                        var found = -1
+                                        for ((key, r) in cellBounds) if (r.contains(pos)) { found = key; break }
+                                        hover = found
+                                    }
+                                )
+                            }
+                            .clickable { brush = k },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            if (k < 0) "Leer" else Project.PAT_NAMES[k],
+                            color = if (k < 0) TextCol else Color.Black, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
+                        )
+                    }
                 }
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -109,14 +172,17 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
                                 }
                                 Column(Modifier.padding(4.dp)) {
                                     Text(Section.TYPES[s.type], color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                    Text("${s.bars} T" + (if (s.fill) " ⤴" else ""), color = Color.White, fontSize = 10.sp, maxLines = 1)
+                                    Text("${s.bars} T" + (if (s.fill) " ⤴" else "") + (if (s.shot > 0) " ✦" else ""), color = Color.White, fontSize = 10.sp, maxLines = 1)
                                 }
                             }
                             for (t in 0 until Tracks.COUNT) {
                                 val c = s.tp[t]
                                 Box(
-                                    Modifier.fillMaxWidth().height(28.dp).clip(Corner)
+                                    Modifier.fillMaxWidth().height(28.dp)
+                                        .onGloballyPositioned { cellBounds[i * 16 + t] = it.boundsInWindow() }
+                                        .clip(Corner)
                                         .background(if (c >= 0) PatColors[c.coerceIn(0, PatColors.size - 1)] else CellOff)
+                                        .border(2.dp, if (hover == i * 16 + t) Color.White else Color.Transparent, Corner)
                                         .clickable {
                                             vm.selectedSection = i
                                             vm.edit { s.tp[t] = if (s.tp[t] == brush && brush >= 0) -1 else brush }
@@ -134,7 +200,7 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
                 }
             }
             }
-            Label("Jede Zeile ist eine Spur, jede Spalte ein Abschnitt. So spielt z. B. der Bass schon Baustein B, während die Drums bei A bleiben. Nochmal tippen entfernt den Baustein. Loop-Leiste oben: Abschnitte antippen, um einen Bereich zu markieren, der wiederholt wird; Tipp in den Bereich löscht ihn.")
+            Label("Jede Zeile ist eine Spur, jede Spalte ein Abschnitt. So spielt z. B. der Bass schon Baustein B, während die Drums bei A bleiben. Bausteine lassen sich aus der Leiste direkt auf eine Zelle ziehen; die Zielzelle wird beim Ziehen weiß umrandet. „Leer“ auf eine Zelle gezogen entfernt den Baustein. Loop-Leiste oben: Abschnitte antippen, um einen Bereich zu markieren, der wiederholt wird; Tipp in den Bereich löscht ihn.")
             Label("Übergänge: Spuren blenden zwischen den Abschnitten ineinander")
             PillRow {
                 Pill("Hart", selected = p.blendBars == 0) { vm.edit { p.blendBars = 0 } }
@@ -190,6 +256,13 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
                         Section.FX.forEachIndexed { i, name ->
                             Pill(name, selected = s.fx == i) { vm.edit { s.fx = i } }
                         }
+                    }
+                }
+                Label("One-Shot am Anfang des Abschnitts")
+                PillRow {
+                    Dropdown(OneShots.NAMES[s.shot.coerceIn(0, OneShots.NAMES.size - 1)], OneShots.NAMES.toList()) { k ->
+                        vm.edit { s.shot = k }
+                        if (k > 0) vm.fireShot(k)
                     }
                 }
                 Label("Filterfahrt über den Abschnitt")
