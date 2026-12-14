@@ -14,6 +14,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.beatforge.MainViewModel
+import app.beatforge.engine.Generator
+import app.beatforge.engine.PhraseHelper
 import app.beatforge.engine.Scales
 import app.beatforge.engine.Section
 import app.beatforge.engine.Style
@@ -155,14 +157,37 @@ private fun StartTab(vm: MainViewModel, onDialog: (Int) -> Unit, onNext: () -> U
     val p = vm.project
     Panes(vm.wide, 1f, left = {
         Card {
-            Title("Neuen Track würfeln")
+            Title("Neuer Track in drei Schritten")
+            Label("1 · Stil")
             for (row in Style.values().toList().chunked(3)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (s in row) Pill(s.label, Modifier.weight(1f), selected = p.style == s) { vm.generate(s) }
+                    for (s in row) Pill(s.label, Modifier.weight(1f), selected = vm.pickStyle == s) { vm.pickStyle = s; vm.pickTemplate = 0 }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            Label("Ein Tipp erzeugt Patterns, Klänge, Mixer und Song-Aufbau im gewählten Stil. ↶ oben holt den vorherigen Stand zurück.")
+            Label("2 · Stimmung")
+            Segment(listOf("Dunkel", "Stiltypisch", "Hell"), vm.pickMood) { vm.pickMood = it }
+            Label("3 · Aufbau")
+            val tpls = PhraseHelper.templates(vm.pickStyle)
+            PillRow {
+                tpls.forEachIndexed { i, t -> Pill("${t.name} · ${t.bars} Takte", selected = vm.pickTemplate.coerceIn(0, tpls.size - 1) == i) { vm.pickTemplate = i } }
+            }
+            Label(tpls[vm.pickTemplate.coerceIn(0, tpls.size - 1)].info)
+            Pill("▶  Track erstellen und anspielen", Modifier.fillMaxWidth(), selected = true) { vm.createTrack() }
+            Label("Erzeugt Bausteine A–D aus einer gemeinsamen Idee, passende Klänge, Mixer und den Song-Aufbau samt Übergängen. Die Auswahl allein ändert nichts – erst dieser Knopf. ↶ oben holt den vorherigen Stand zurück.")
+        }
+        Card {
+            Title("Gefällt fast? Nur einen Teil neu")
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Pill("Melodie", Modifier.weight(1f)) { vm.reroll(Generator.REROLL_MELODY) }
+                Pill("Bass", Modifier.weight(1f)) { vm.reroll(Generator.REROLL_BASS) }
+                Pill("Akkorde", Modifier.weight(1f)) { vm.reroll(Generator.REROLL_CHORDS) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Pill("Drums", Modifier.weight(1f)) { vm.reroll(Generator.REROLL_DRUMS) }
+                Pill("Andere Klänge", Modifier.weight(2f)) { vm.reroll(Generator.REROLL_SOUNDS) }
+            }
+            Label("Der Rest bleibt, wie er ist. Betrifft die Bausteine A–D; E–H und der Song-Aufbau bleiben unberührt.")
         }
         Card {
             Title("Von null beginnen")
@@ -186,6 +211,8 @@ private fun StartTab(vm: MainViewModel, onDialog: (Int) -> Unit, onNext: () -> U
                 Dropdown(Scales.NAMES[p.scale], Scales.NAMES.toList()) { vm.edit { p.scale = it } }
             }
             ParamSlider(vm, "Swing", p.swing, 0f..0.35f, "${(p.swing * 100).toInt()} %") { p.swing = it }
+            ParamSlider(vm, "Lebendigkeit", p.human, 0f..1f, "${(p.human * 100).toInt()} %") { p.human = it }
+            Label("Lebendigkeit: Betonungen und kleine Schwankungen bei Hi-Hats, Percussion, Bass und Melodie. 0 % klingt streng maschinell.")
         }
         Card {
             Title("Projekt")
@@ -236,7 +263,18 @@ private fun ExportTab(vm: MainViewModel) {
     val busy = vm.exportProgress != null
     Panes(vm.wide, 1f, left = {
         Card {
-            Title("1 · Was exportieren")
+            Title("Schnell-Export: ganzer Song, beste Qualität")
+            Pill("Für Spotify und Streaming", Modifier.fillMaxWidth(), selected = true, enabled = !busy) { vm.export(WavExport.SONG, 1, 24, WavExport.NORM_SPOTIFY, true, false) }
+            Pill("Laut für DJ-Sets", Modifier.fillMaxWidth(), enabled = !busy) { vm.export(WavExport.SONG, 1, 24, WavExport.NORM_LOUD, true, true) }
+            Label("Ein Tipp misst, pegelt ein und speichert die WAV-Datei (24 Bit). Streaming: −14 LUFS ohne Limiter, die Dynamik bleibt vollständig. DJ-Sets: der Limiter macht den Titel etwa 2 bis 3 dB lauter und dichter (Ziel −10 LUFS, Eingriff höchstens 5 dB). Wie nah er ans Ziel kommt, hängt vom Mix ab; der erreichte Wert steht nach dem Export unter „Eigene Einstellungen“.")
+            val checks = PhraseHelper.hints(p)
+            if (checks.isNotEmpty()) {
+                Label("Vor dem Export aufgefallen:")
+                for (h in checks.take(3)) Label("• $h")
+            }
+        }
+        Card {
+            Title("Eigene Einstellungen · 1 · Was exportieren")
             PillRow {
                 Pill("Ganzer Song (${formatTime(p.songSeconds())} min)", selected = what == 2) { what = 2 }
                 Pill("Loop (4 Takte)", selected = what == 0) { what = 0 }
@@ -247,14 +285,16 @@ private fun ExportTab(vm: MainViewModel) {
             Title("2 · Lautstärke")
             PillRow {
                 Pill("Spotify (−14 LUFS)", selected = norm == WavExport.NORM_SPOTIFY) { norm = WavExport.NORM_SPOTIFY }
+                Pill("Laut (Ziel −10 LUFS)", selected = norm == WavExport.NORM_LOUD) { norm = WavExport.NORM_LOUD }
                 Pill("Nur Spitzen (−1 dB)", selected = norm == WavExport.NORM_PEAK) { norm = WavExport.NORM_PEAK }
                 Pill("Unverändert", selected = norm == WavExport.NORM_NONE) { norm = WavExport.NORM_NONE }
             }
             PillRow {
-                Pill("Limiter beim Export", selected = limiter || norm == WavExport.NORM_NONE, enabled = norm != WavExport.NORM_NONE) { limiter = !limiter }
+                Pill("Limiter beim Export", selected = limiter || norm == WavExport.NORM_NONE || norm == WavExport.NORM_LOUD, enabled = norm != WavExport.NORM_NONE && norm != WavExport.NORM_LOUD) { limiter = !limiter }
             }
             Label(
-                if (norm == WavExport.NORM_NONE) "Unverändert: so laut wie beim Abspielen, der Limiter schützt vor Übersteuern."
+                if (norm == WavExport.NORM_LOUD) "Laut: Der Titel wird in den Limiter geschoben (Ziel −10 LUFS, Eingriff höchstens 5 dB, damit nichts pumpt). Spitzen bleiben unter −1 dBTP. Der erreichte Wert steht nach dem Export bei „Zuletzt exportierte Datei“."
+                else if (norm == WavExport.NORM_NONE) "Unverändert: so laut wie beim Abspielen, der Limiter schützt vor Übersteuern."
                 else if (limiter) "Mit Limiter: Spitzen werden abgefangen, der Titel wird dichter und lauter – der Klang verändert sich dabei leicht."
                 else "Ohne Limiter (verlustfrei): Der Titel wird erst gemessen und dann als Ganzes gleichmäßig lauter oder leiser gestellt. Keine Spitze wird beschnitten, die Dynamik bleibt vollständig erhalten."
             )
@@ -263,11 +303,12 @@ private fun ExportTab(vm: MainViewModel) {
             if (m != null) {
                 val g = WavExport.gainDb(norm, m)
                 Text("Gemessen: ${db(m.lufs)} LUFS · Spitze ${db(m.truePeak)} dBTP", color = TextCol, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                if (norm != WavExport.NORM_NONE) {
+                if (norm != WavExport.NORM_NONE && norm != WavExport.NORM_LOUD) {
                     Text("Nach dem Export: ${db(m.lufs + g)} LUFS · Spitze ${db(m.truePeak + g)} dBTP (Anpassung ${db(g)} dB)", color = Accent, fontSize = 13.sp)
                 }
                 val after = m.lufs + g
                 val tip = when {
+                    norm == WavExport.NORM_LOUD -> "Bei „Laut“ gilt diese Messung für den Stand vor dem Limiter."
                     norm == WavExport.NORM_NONE && m.truePeak > WavExport.MAX_TRUE_PEAK -> "Die Spitzen liegen über −1 dBTP. Beim Umwandeln durch Spotify kann das verzerren – wähle „Spotify“ oder „Nur Spitzen“."
                     after > WavExport.TARGET_LUFS + 1.0 -> "Lauter als Spotifys Ziel: Spotify dreht den Titel beim Abspielen um etwa ${db(after - WavExport.TARGET_LUFS)} dB leiser. Das schadet nicht, bringt aber auch keinen Vorteil."
                     after < WavExport.TARGET_LUFS - 1.0 && norm == WavExport.NORM_SPOTIFY && !limiter -> "Etwas leiser als −14 LUFS, weil die Spitzen sonst über −1 dBTP gingen. Spotify hebt leise Titel selbst an, soweit es die Spitzen erlauben. Für mehr Lautheit: Kompressor im Mixer erhöhen oder „Limiter beim Export“ einschalten."
@@ -286,7 +327,7 @@ private fun ExportTab(vm: MainViewModel) {
                 Pill("16 Bit", selected = bits == 16) { bits = 16 }
                 Pill("Beste Klangqualität (dauert doppelt so lang)", selected = hq) { hq = !hq }
             }
-            Pill("Exportieren", selected = true, enabled = !busy) { vm.export(mode, loops, bits, norm, hq, limiter) }
+            Pill("Mit diesen Einstellungen exportieren", selected = true, enabled = !busy) { vm.export(mode, loops, bits, norm, hq, limiter) }
             val e = vm.exported
             if (e != null) Label("Zuletzt exportierte Datei: ${db(e.lufs)} LUFS · Spitze ${db(e.truePeak)} dBTP")
             Label("Loops sind nahtlos wiederholbar und nutzen das gerade gewählte Pattern. Der Song bekommt 4 Sekunden Ausklang. Die Datei landet in ${vm.exportHint}; der Fortschritt erscheint oben.")
@@ -326,14 +367,14 @@ private fun ProjectsDialog(vm: MainViewModel, onClose: () -> Unit) {
 }
 
 private val HELP = listOf(
-    "1 · Idee würfeln oder leer starten" to "„Leeres Projekt“ beginnt ohne Vorlage bei null. Oder: Im Reiter „Start“ auf einen Stil tippen, Tempo und Tonart anpassen. Die App erzeugt vier Patterns (A–D), Mixer-Einstellungen und einen Song-Aufbau. ▶ spielt das aktuelle Pattern als Loop.",
+    "1 · Track erstellen oder leer starten" to "Im Reiter „Start“ Stil, Stimmung und Aufbau wählen, dann „Track erstellen und anspielen“. Die App baut vier Bausteine (A–D) aus einer gemeinsamen Idee, wählt passende Klänge und legt den Song-Aufbau samt Übergängen an. Gefällt nur ein Teil nicht, würfelst du darunter allein Melodie, Bass, Akkorde, Drums oder die Klänge neu. „Leeres Projekt“ beginnt ohne Vorlage bei null.",
     "2 · Bausteine bauen" to "Im Reiter „Bausteine“ liegen pro Instrument acht Bausteine (A–H). Antippen wählt einen aus und spielt ihn im Takt zum laufenden Stück dazu. Darunter bearbeitest du Drums (tippen: an → Akzent → aus, wischen: mehrere Felder), Bass, Lead und Akkorde. Ein Tipp auf den Spurnamen (auch Kick, Clap, Hi-Hat einzeln) öffnet Klang, Effekte und Automation für genau dieses Instrument. ↻ erfindet nur diese eine Spur neu. „Auto“ verändert während des Loops alle 4 Takte eine Nebenspur.",
     "3 · Melodien einspielen" to "Klavier einblenden (am aufgeklappten Fold erscheint es von selbst). Ziel wählen, unter „Preset“ eine Stimmung aussuchen (Cloudy, Dreamy, Dark, Lo-Fi …), ● Rec einschalten und zum laufenden Loop spielen. „Akkord“ legt auf jede Taste einen passenden Dreiklang, „Arp“ spielt gehaltene Tasten als Tonfolge – Spielweise (auf, ab, auf + ab, Zufall, wie gespielt) und Tempo (1/4 bis 1/32, Triolen) sind wählbar. Aufnahmen rasten auf die Tonart ein.",
     "4 · Song bauen" to "Im Reiter „Song“ eine Vorlage wählen. Im Raster klebst du die Bausteine A–H je Spur und Abschnitt aneinander (Baustein wählen, Zelle antippen). Die Loop-Leiste darüber wiederholt einen markierten Bereich. „Song glätten“ setzt alle Übergänge automatisch, „Teilen“ und „Variation“ bringen Abwechslung in lange Abschnitte. One-Shots (Einschlag, Crash, Downlifter …) lassen sich an den Anfang jedes Abschnitts setzen. Dazu pro Abschnitt: Länge, Übergang (Riser, Wirbel, Ton-Riser, Stille) und Filterfahrt. Mit „Übergänge“ blenden neue Spuren schon vor dem Wechsel leise ein und alte klingen danach aus, sodass die Abschnitte verschmelzen. Die Phrasen-Hilfe prüft den Aufbau (8/16/32 Takte, Intro/Outro zum Mixen, Break vor dem Drop). „▶ Ab hier“ spielt ab dem gewählten Abschnitt; läuft der Song, springt ein Tipp auf einen Abschnitt direkt dorthin.",
     "5 · Gesang" to "Kopfhörer aufsetzen, im Tab „Gesang“ auf Aufnahme tippen. Nach einem Takt Einzähler singst du zum Song. Der Stimm-Modulator verändert Tonhöhe und Charakter auch nachträglich. Wenn der Gesang nicht im Takt sitzt: Latenz-Ausgleich verschieben.",
     "Instrumente bauen" to "Oben auf „Instrumente“ wechseln. Dort entstehen eigene Klänge aus Startpunkten (Keys, Strings, Synth, Bass …) oder aus jedem Werksklang: Klangerzeugung mit bis zu drei Oszillatoren und Wellenform-Morph, Hüllkurve, Filter, zwei LFOs, Mod-Hüllkurve und alle Effekte samt 8-Band-EQ. Eigene Instrumente erscheinen mit ★ in jeder Klang-Auswahl.",
     "6 · Mischen" to "Im Mixer pro Spur: Lautstärke, Mute/Solo, Panorama, Hall, Echo, Verzerrung, 8-Band-EQ, Klangauswahl und acht zuschaltbare Plugins (Low-Cut, Kompressor, Chorus, Phaser, Bitcrusher, Gate, Stereo-Breite, Tremolo). Unter Pattern → Automation zeichnest du Verläufe für Lautstärke, Filter, Echo und Hall je Spur über 4 Takte. Master: Lautstärke, DJ-Filter, Kompressor.",
-    "7 · Exportieren" to "Reiter „Export“. Loops sind nahtlos, der Song wird komplett gerendert. Erst „Lautstärke jetzt prüfen“, dann mit der Einstellung „Spotify (−14 LUFS)“ und 24 Bit exportieren."
+    "7 · Exportieren" to "Reiter „Export“. Ein Tipp auf „Für Spotify und Streaming“ oder „Laut für DJ-Sets“ misst, pegelt ein und speichert den ganzen Song. Darunter stehen eigene Einstellungen: Loops, Bit-Tiefe, Lautstärke prüfen."
 )
 
 @Composable

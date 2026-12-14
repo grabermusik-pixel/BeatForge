@@ -31,8 +31,81 @@ object Generator {
     )
     private val LEAD_SPOTS = intArrayOf(0, 3, 6, 8, 10, 11, 14, 2, 12, 5)
 
-    /** Komplett neues Projekt im gewünschten Stil: Pattern A–D, Mixer-Vorgaben, Song-Vorlage. */
-    fun generate(p: Project, style: Style, rnd: Random) {
+    /** Klänge, die zum Stil passen: Drum-Kits, Bässe, Melodie-Instrumente, Flächen (erster Eintrag = Vorgabe). */
+    private class Pool(val kits: IntArray, val bass: Array<String>, val lead: Array<String>, val pad: Array<String>)
+
+    private fun pool(style: Style): Pool = when (style) {
+        Style.HOUSE -> Pool(intArrayOf(0, 3),
+            arrayOf("House-Bass", "Pluck-Bass", "Moog-Bass", "Oktav-Bass", "Warmer Analog-Bass", "E-Bass (gezupft)"),
+            arrayOf("Pluck", "E-Piano", "Klavier", "Orgel", "Marimba", "Glas-Pluck", "FM-Pluck"),
+            arrayOf("Warm", "Strings", "E-Piano", "Analog-Chor-Fläche", "Orgel"))
+        Style.TECH_HOUSE -> Pool(intArrayOf(0, 3, 6),
+            arrayOf("Pluck-Bass", "Donk", "Rechteck-Bass", "Stakkato-Bass", "FM-Bass", "Oktav-Bass"),
+            arrayOf("Techno-Stab", "Detroit-Stab", "Blip", "Rave-Stab", "Orgel"),
+            arrayOf("Dunkel", "Dub-Techno-Akkord", "Akkord-Stab kurz"))
+        Style.DEEP_HOUSE -> Pool(intArrayOf(0, 2, 4),
+            arrayOf("House-Bass", "Sub", "Dub-Sub", "Warmer Analog-Bass", "E-Bass (gezupft)"),
+            arrayOf("E-Piano", "Vibraphon", "Kalimba", "Weicher Sägezahn", "Marimba"),
+            arrayOf("Warm", "E-Piano", "Dub-Techno-Akkord", "Sanfte Streicher", "Analog-Chor-Fläche"))
+        Style.PROGRESSIVE -> Pool(intArrayOf(0, 3),
+            arrayOf("House-Bass", "Moog-Bass", "Breiter Sägezahn", "Warmer Analog-Bass", "Oktav-Bass"),
+            arrayOf("Pluck", "Trance-Pluck", "Dunkles Arp", "FM-Pluck", "Glas-Pluck", "PWM-Lead"),
+            arrayOf("Strings", "Supersaw-Fläche", "Weit", "Wandernde Fläche", "Filter-Schwung"))
+        Style.MELODIC_HOUSE -> Pool(intArrayOf(0, 2),
+            arrayOf("House-Bass", "Moog-Bass", "Warmer Analog-Bass", "Sub"),
+            arrayOf("Pluck", "Glas-Pluck", "Kalimba", "Harfe", "E-Piano", "Weicher Sägezahn", "Glocke"),
+            arrayOf("Warm", "Weit", "Sanfte Streicher", "Schimmer", "Wandernde Fläche", "Chor (Aah)"))
+        Style.TECHNO -> Pool(intArrayOf(3, 1, 5),
+            arrayOf("Techno-Rumble", "Rumble (Kick-Bass)", "Hard-Bass", "Acid", "FM-Bass", "Zap-Bass"),
+            arrayOf("Techno-Stab", "Acid-Lead", "Metall (FM)", "Laser", "Blip", "Detroit-Stab", "Rave-Stab"),
+            arrayOf("Dunkel", "Dunkle Drone", "Dub-Techno-Akkord", "Metallfläche", "Detroit-Strings"))
+        Style.MELODIC_TECHNO -> Pool(intArrayOf(1, 3),
+            arrayOf("Reese", "Techno-Rumble", "Moog-Bass", "Breiter Sägezahn"),
+            arrayOf("Pluck", "Dunkles Arp", "Sync-Lead", "Glocke", "FM-Pluck", "Weltraum-Glocke"),
+            arrayOf("Strings", "Weit", "Dunkel", "Detroit-Strings", "Wandernde Fläche", "Hohlfläche"))
+        Style.TRANCE -> Pool(intArrayOf(0, 3),
+            arrayOf("House-Bass", "Breiter Sägezahn", "Oktav-Bass", "Moog-Bass"),
+            arrayOf("Supersaw", "Trance-Pluck", "Pluck", "Quint-Lead", "PWM-Lead"),
+            arrayOf("Strings", "Supersaw-Fläche", "Trance-Gate", "Weit"))
+        Style.AMBIENT -> Pool(intArrayOf(2),
+            arrayOf("Sub", "Dub-Sub", "Kontrabass"),
+            arrayOf("Glocke", "Harfe", "Kalimba", "Vibraphon", "Flöte", "Weltraum-Glocke", "Klavier"),
+            arrayOf("Weit", "Schimmer", "Sanfte Streicher", "Chor (Aah)", "Sinus-Drone", "Atem-Fläche", "Wandernde Fläche"))
+    }
+
+    /** Alle Namen aus den Klang-Listen, die es nicht (mehr) gibt – für die Selbstprüfung. */
+    fun missingPoolNames(): List<String> {
+        val out = ArrayList<String>()
+        for (st in Style.values()) {
+            val pl = pool(st)
+            for (n in pl.bass) if (SoundNames.BASS.indexOf(n) < 0) out.add(n)
+            for (n in pl.lead) if (SoundNames.LEAD.indexOf(n) < 0) out.add(n)
+            for (n in pl.pad) if (SoundNames.PAD.indexOf(n) < 0) out.add(n)
+        }
+        return out
+    }
+
+    /** Andere, zum Stil passende Klänge auswählen (Muster und Mixer bleiben). */
+    fun pickSounds(p: Project, rnd: Random) {
+        val pl = pool(p.style)
+        val kit = pl.kits[rnd.nextInt(pl.kits.size)]
+        p.sound[0] = kit
+        p.sound[1] = SoundNames.BASS.indexOf(pl.bass[rnd.nextInt(pl.bass.size)]).coerceAtLeast(0)
+        p.sound[2] = SoundNames.LEAD.indexOf(pl.lead[rnd.nextInt(pl.lead.size)]).coerceAtLeast(0)
+        p.sound[3] = SoundNames.PAD.indexOf(pl.pad[rnd.nextInt(pl.pad.size)]).coerceAtLeast(0)
+        if (p.style != Style.AMBIENT) p.sound[4] = rnd.nextInt(0, 8) else p.sound[4] = 2
+    }
+
+    const val MOOD_DARK = 0
+    const val MOOD_AUTO = 1
+    const val MOOD_BRIGHT = 2
+
+    /**
+     * Komplett neues Projekt im gewünschten Stil: Pattern A–D, Klänge, Mixer-Vorgaben, Song-Vorlage.
+     * @param mood Stimmung: dunkel, automatisch (stiltypisch) oder hell
+     * @param template Nummer der Song-Vorlage des Stils (Länge und Aufbau)
+     */
+    fun generate(p: Project, style: Style, rnd: Random, mood: Int = MOOD_AUTO, template: Int = 0) {
         p.style = style
         when (style) {
             Style.HOUSE -> {
@@ -72,19 +145,123 @@ object Generator {
                 p.scale = pick(rnd, intArrayOf(Scales.MAJOR, Scales.DORIAN, Scales.MINOR), intArrayOf(40, 30, 30))
             }
         }
+        if (mood == MOOD_DARK) {
+            p.scale = if (style == Style.TECHNO || style == Style.TECH_HOUSE || style == Style.MELODIC_TECHNO) pick(rnd, intArrayOf(Scales.MINOR, Scales.PHRYGIAN), intArrayOf(55, 45)) else Scales.MINOR
+        } else if (mood == MOOD_BRIGHT) {
+            p.scale = if (style == Style.TECHNO || style == Style.TECH_HOUSE) Scales.DORIAN else pick(rnd, intArrayOf(Scales.MAJOR, Scales.DORIAN), intArrayOf(60, 40))
+        }
         p.root = rnd.nextInt(12)
+        // Arpeggio-Stile: die Melodie wandert mit den Akkorden mit
+        p.leadFollow = style == Style.PROGRESSIVE || style == Style.MELODIC_HOUSE || style == Style.MELODIC_TECHNO ||
+            style == Style.TRANCE || style == Style.AMBIENT
         mixerDefaults(p)
+        pickSounds(p, rnd)
 
         val a = p.pats[0]
         for (t in 0 until Tracks.VOCAL) regenTrack(p, a, t, rnd)
-        // B: Variante für den zweiten Drop, C: Break-Variante, D: freie Variante
-        p.pats[1].copyFrom(a); regenTrack(p, p.pats[1], Tracks.LEAD, rnd); regenTrack(p, p.pats[1], Tracks.PERC, rnd)
-        p.pats[2].copyFrom(a); regenTrack(p, p.pats[2], Tracks.LEAD, rnd); regenTrack(p, p.pats[2], Tracks.BASS, rnd)
-        p.pats[3].copyFrom(a); regenTrack(p, p.pats[3], Tracks.HAT, rnd); regenTrack(p, p.pats[3], Tracks.PERC, rnd)
-        regenTrack(p, p.pats[3], Tracks.LEAD, rnd)
+        deriveVariants(p, rnd, Tracks.ALL)
         for (i in 4 until Project.PATTERNS) p.pats[i].clear()      // E–H bleiben frei für eigene Ideen
         p.editPat = 0
-        p.sections = PhraseHelper.templates(style)[0].build()
+        val tpl = PhraseHelper.templates(style)
+        p.sections = tpl[template.coerceIn(0, tpl.size - 1)].build()
+        PhraseHelper.smooth(p)
+    }
+
+    /**
+     * Bausteine B, C und D aus A ableiten, damit der ganze Song aus EINER Idee besteht:
+     * B = Antwort für den zweiten Höhepunkt (gleicher Rhythmus, höher geführt, neue Percussion),
+     * C = ruhige Fassung für das Break (ausgedünnte Melodie), D = Umkehrung mit neuen Hi-Hats.
+     * @param mask welche Spuren übernommen werden (Bit je Spur)
+     */
+    fun deriveVariants(p: Project, rnd: Random, mask: Int) {
+        val a = p.pats[0]
+        val pl = leadPool(p)
+        for (k in 1..3) {
+            val d = p.pats[k]
+            for (t in 0 until Tracks.DRUMS) if (mask shr t and 1 == 1) a.drums[t].copyInto(d.drums[t])
+            if (mask and (1 shl Tracks.BASS) != 0) a.bass.copyInto(d.bass)
+            if (mask and (1 shl Tracks.PAD) != 0) a.chords.copyInto(d.chords)
+            if (mask and (1 shl Tracks.LEAD) != 0) varyLead(a.lead, d.lead, pl, k, rnd)
+        }
+        if (mask and (1 shl Tracks.PERC) != 0) { perc(p, p.pats[1], rnd); perc(p, p.pats[3], rnd) }
+        if (mask and (1 shl Tracks.HAT) != 0) hat(p, p.pats[3], rnd)
+    }
+
+    /** Neue Idee nur für einen Teil des Tracks – in A und passend abgeleitet in B, C, D. */
+    fun reroll(p: Project, what: Int, rnd: Random) {
+        val a = p.pats[0]
+        when (what) {
+            REROLL_MELODY -> { lead(p, a, rnd); deriveVariants(p, rnd, 1 shl Tracks.LEAD) }
+            REROLL_BASS -> { bass(p, a, rnd); deriveVariants(p, rnd, 1 shl Tracks.BASS) }
+            REROLL_CHORDS -> { chords(p, a, rnd); deriveVariants(p, rnd, 1 shl Tracks.PAD) }
+            REROLL_DRUMS -> {
+                for (t in 0 until Tracks.DRUMS) regenTrack(p, a, t, rnd)
+                deriveVariants(p, rnd, (1 shl Tracks.DRUMS) - 1)
+            }
+            else -> pickSounds(p, rnd)
+        }
+    }
+
+    const val REROLL_MELODY = 0
+    const val REROLL_BASS = 1
+    const val REROLL_CHORDS = 2
+    const val REROLL_DRUMS = 3
+    const val REROLL_SOUNDS = 4
+
+    /** Tonvorrat der Melodie: Akkordtöne (wenn sie den Akkorden folgt), sonst Fünfton-Leiter über zwei Oktaven. */
+    private fun leadPool(p: Project): IntArray {
+        if (p.leadFollow && p.style != Style.AMBIENT) return intArrayOf(0, 2, 4, 7, 9, 11)
+        val penta = pentatonic(p.scale)
+        return IntArray(10) { penta[it % 5] + 7 * (it / 5) }
+    }
+
+    private fun nearest(pool: IntArray, note: Int): Int {
+        var best = 0
+        for (i in pool.indices) if (Math.abs(pool[i] - note) < Math.abs(pool[best] - note)) best = i
+        return best
+    }
+
+    /** Ruhepunkte der Tonart: Grundton, Terz, Quinte (in jeder Oktave). */
+    private fun stable(note: Int): Boolean { val d = Math.floorMod(note, 7); return d == 0 || d == 2 || d == 4 }
+
+    /** Die letzte Note eines Motivs auf einen Ruhepunkt führen – das Motiv wirkt dadurch abgeschlossen. */
+    private fun resolveEnd(l: IntArray, pool: IntArray) {
+        val last = (15 downTo 0).firstOrNull { l[it] >= 0 } ?: return
+        if (stable(l[last])) return
+        val i = nearest(pool, l[last])
+        for (d in intArrayOf(-1, 1, -2, 2)) {
+            val j = i + d
+            if (j in pool.indices && stable(pool[j])) { l[last] = pool[j]; return }
+        }
+    }
+
+    private fun varyLead(src: IntArray, dst: IntArray, pool: IntArray, kind: Int, rnd: Random) {
+        src.copyInto(dst)
+        val top = pool.size - 1
+        when (kind) {
+            1 -> {
+                // Antwort: zweite Takthälfte eine Stufe höher, Schluss auf einem Ruhepunkt
+                for (s in 8 until 16) if (dst[s] >= 0) dst[s] = pool[(nearest(pool, dst[s]) + 1).coerceAtMost(top)]
+                resolveEnd(dst, pool)
+            }
+            2 -> {
+                // Break: nur jede zweite Note bleibt – Raum zum Atmen
+                var n = 0
+                for (s in 0 until 16) if (dst[s] >= 0) { if (n % 2 == 1) dst[s] = -1; n++ }
+                if (dst.none { it >= 0 }) src.copyInto(dst)
+            }
+            else -> {
+                // Umkehrung: was aufwärts ging, geht abwärts (gespiegelt am ersten Ton)
+                val first = dst.firstOrNull { it >= 0 } ?: return
+                val c = nearest(pool, first)
+                for (s in 0 until 16) if (dst[s] >= 0) dst[s] = pool[(2 * c - nearest(pool, dst[s])).coerceIn(0, top)]
+                if (dst.contentEquals(src)) {
+                    val s = (15 downTo 0).firstOrNull { dst[it] >= 0 }
+                    if (s != null) dst[s] = pool[(nearest(pool, dst[s]) + (if (rnd.nextBoolean()) 1 else -1)).coerceIn(0, top)]
+                }
+                resolveEnd(dst, pool)
+            }
+        }
     }
 
     /**
@@ -314,6 +491,12 @@ object Generator {
                 if (rnd.nextBoolean()) b[8] = if (rnd.nextBoolean()) 0 else 4
             }
         }
+        rootFirst(b)
+    }
+
+    private fun rootFirst(b: IntArray) {
+        val first = (0 until 16).firstOrNull { b[it] >= 0 } ?: return
+        b[first] = 0
     }
 
     private fun pentatonic(scale: Int): IntArray =
@@ -321,8 +504,7 @@ object Generator {
 
     private fun lead(p: Project, pat: Pat, rnd: Random) {
         val l = pat.lead; l.fill(-1)
-        val penta = pentatonic(p.scale)
-        val pool = IntArray(10) { penta[it % 5] + 7 * (it / 5) }   // zwei Oktaven
+        val pool = leadPool(p)
         when (p.style) {
             Style.HOUSE, Style.DEEP_HOUSE -> {
                 // Motiv in der ersten Takthälfte, zweite Hälfte wiederholt es mit Abwandlung
@@ -361,12 +543,12 @@ object Generator {
                     else -> rnd.nextInt(3, 6)
                 }
                 val rot = rnd.nextInt(8)
-                var idx = rnd.nextInt(1, 6)
+                var idx = rnd.nextInt(1, minOf(6, pool.size))
                 var dir = if (rnd.nextBoolean()) 1 else -1
                 for (i in 0 until 8) {
                     if ((i * hits) % 8 < hits) {
                         if (rnd.nextFloat() < 0.25f) dir = -dir
-                        idx += dir * rnd.nextInt(1, 3)
+                        idx += dir * (if (pool.size <= 6) 1 else rnd.nextInt(1, 3))
                         if (idx < 0) { idx = 1; dir = 1 }
                         if (idx > pool.size - 1) { idx = pool.size - 2; dir = -1 }
                         l[(i + rot) % 8] = pool[idx]
@@ -382,7 +564,7 @@ object Generator {
             Style.TECHNO -> {
                 // Kurze Tonfolge, die sich gegen den 16er-Takt verschiebt
                 val len = intArrayOf(3, 5, 6)[rnd.nextInt(3)]
-                val seq = IntArray(len) { pool[rnd.nextInt(0, 6)] }
+                val seq = IntArray(len) { pool[rnd.nextInt(0, minOf(6, pool.size))] }
                 seq[0] = 0
                 val hits = rnd.nextInt(7, 12)
                 val rot = rnd.nextInt(16)
@@ -400,6 +582,7 @@ object Generator {
                 }
             }
         }
+        if (p.style != Style.TECHNO) resolveEnd(l, pool)
     }
 
     private fun chords(p: Project, pat: Pat, rnd: Random) {

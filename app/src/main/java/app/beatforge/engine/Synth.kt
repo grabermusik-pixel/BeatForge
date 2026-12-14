@@ -22,16 +22,33 @@ internal class Svf(private val sr: Double) {
     private var ic2 = 0.0
     private var v1 = 0.0
     private var v2 = 0.0
+    private var g = 0.0
+    private var gStep = 0.0
+    private var ramp = 0
 
     fun set(fc: Double, q: Double) {
-        val g = tan(PI * min(fc, sr * 0.45) / sr)
+        g = tan(PI * min(fc, sr * 0.45) / sr)
         k = 1.0 / q
+        ramp = 0
+        coeffs()
+    }
+
+    /** Wie set, aber die Grenzfrequenz gleitet über n Abtastwerte zum neuen Wert. */
+    fun glide(fc: Double, q: Double, n: Int) {
+        val target = tan(PI * min(fc, sr * 0.45) / sr)
+        k = 1.0 / q
+        gStep = (target - g) / n
+        ramp = n
+    }
+
+    private fun coeffs() {
         a1 = 1.0 / (1.0 + g * (g + k))
         a2 = g * a1
         a3 = g * a2
     }
 
     private fun tick(x: Double) {
+        if (ramp > 0) { g += gStep; ramp--; coeffs() }
         val v3 = x - ic2
         v1 = a1 * ic1 + a2 * v3
         v2 = ic2 + a2 * ic1 + a3 * v3
@@ -68,13 +85,26 @@ internal class Ladder(private val sr: Double) {
     private var s3 = 0.0
     private var s4 = 0.0
 
+    private var gStep = 0.0
+    private var ramp = 0
+
     fun set(fc: Double, res: Double) {
         g = 1.0 - exp(-PI * min(fc, sr * 0.42) / sr)
         k = res * 3.8
         comp = 1.0 + k * 0.6
+        ramp = 0
+    }
+
+    fun glide(fc: Double, res: Double, n: Int) {
+        val target = 1.0 - exp(-PI * min(fc, sr * 0.42) / sr)
+        k = res * 3.8
+        comp = 1.0 + k * 0.6
+        gStep = (target - g) / n
+        ramp = n
     }
 
     fun lp(x: Double, drive: Double): Double {
+        if (ramp > 0) { g += gStep; ramp-- }
         val xin = x * drive
         for (n in 0 until 2) {
             val u = sat(xin - k * s4)
@@ -149,16 +179,19 @@ internal class Clap(private val sr: Double, private val noise: Noise) {
     private var level = 0.0
     private var tau = 0.11
 
-    fun trig(kit: Int, vel: Int) {
+    private var gap = 0.0107
+
+    fun trig(kit: Int, vel: Int, gain: Double = 1.0, vary: Double = 0.0) {
         t = 0; active = true
-        level = if (vel >= 2) 1.0 else 0.65
+        level = (if (vel >= 2) 1.0 else 0.65) * gain
+        gap = 0.0107 * (1.0 + noise.next() * 0.07 * vary)       // mehrere Hände treffen nie exakt gleich
         tau = when (kit) { 1 -> 0.08; 3 -> 0.10; 4 -> 0.17; 5 -> 0.06; 6 -> 0.05; else -> 0.13 }
     }
 
     fun next(): Double {
         if (!active) return 0.0
         val ts = t / sr
-        val env = if (ts < 0.032) exp(-(ts % 0.0107) / 0.0035) else exp(-(ts - 0.032) / tau)
+        val env = if (ts < 0.032) exp(-(ts % gap) / 0.0035) else exp(-(ts - 0.032) / tau)
         t++
         if (ts > 0.032 + 7 * tau) active = false
         val n = noise.next()
@@ -177,13 +210,14 @@ internal class Hat(private val sr: Double, private val noise: Noise, private val
     private var level = 0.0
     private var tune = 1.0
 
-    fun trig(kit: Int, vel: Int) {
-        val tau = if (open) (when (kit) { 2 -> 0.45; 3 -> 0.26; 4 -> 0.32; 5 -> 0.14; 6 -> 0.10; else -> 0.20 })
+    fun trig(kit: Int, vel: Int, gain: Double = 1.0, vary: Double = 0.0) {
+        val tau0 = if (open) (when (kit) { 2 -> 0.45; 3 -> 0.26; 4 -> 0.32; 5 -> 0.14; 6 -> 0.10; else -> 0.20 })
         else (when (kit) { 1, 5 -> 0.024; 4 -> 0.045; 6 -> 0.018; else -> 0.034 })
+        val tau = tau0 * (1.0 + noise.next() * 0.18 * vary)
         mul = decayMul(tau, sr)
         env = 1.0
-        tune = when (kit) { 1 -> 1.9; 2 -> 1.4; 3 -> 1.75; 4 -> 1.3; 5 -> 2.1; 6 -> 2.0; else -> 1.65 }
-        level = (if (vel >= 2) 0.55 else 0.33) * (if (kit == 2) 0.6 else 1.0)
+        tune = (when (kit) { 1 -> 1.9; 2 -> 1.4; 3 -> 1.75; 4 -> 1.3; 5 -> 2.1; 6 -> 2.0; else -> 1.65 }) * (1.0 + noise.next() * 0.012 * vary)
+        level = (if (vel >= 2) 0.55 else 0.33) * (if (kit == 2) 0.6 else 1.0) * gain
     }
 
     fun choke() { mul = decayMul(0.004, sr) }
@@ -227,7 +261,7 @@ internal class Perc(private val sr: Double, private val noise: Noise) {
         nAmt = noiseAmt; nMul = decayMul(noiseDecay, sr); nf.set(noiseHz, 0.8)
     }
 
-    fun trig(type: Int, vel: Int) {
+    fun trig(type: Int, vel: Int, gain: Double = 1.0, vary: Double = 0.0) {
         when (type) {
             0 -> set(330.0, 1.48, 0.09, 0.35, 1.0, 0.35, false, 0.5, 0.004, 3000.0)     // Conga
             1 -> set(760.0, 1.72, 0.035, 0.15, 1.0, 0.35, false, 0.5, 0.004, 4000.0)    // Rimshot
@@ -243,7 +277,8 @@ internal class Perc(private val sr: Double, private val noise: Noise) {
         bMul = decayMul(if (type == 9) 0.03 else 0.012, sr)
         nEnv = 1.0
         env = 1.0; phase = 0.0; phase2 = 0.0
-        level = if (vel >= 2) 0.6 else 0.4
+        freq *= 1.0 + noise.next() * 0.008 * vary
+        level = (if (vel >= 2) 0.6 else 0.4) * gain
     }
 
     fun next(): Double {
@@ -287,7 +322,7 @@ internal class Preset(
     val ksDecay: Double = 0.996,  // Saite: Ausklingen je Schwingung
     val ksBright: Double = 0.5,   // Saite: Helligkeit des Anschlags 0..1
     val gateSteps: Double = 0.7,
-    val level: Double = 0.3,
+    var level: Double = 0.3,
     // ---- Synth-Baukasten (alles Folgende ist bei den Werksklängen aus) ----
     val morph: Double = 0.0,      // Wellenform-Position bei wave 7: 0 Sinus … 0,5 Sägezahn … 1 Rechteck
     val o2Wave: Int = 0, val o2Semi: Double = 0.0, val o2Fine: Double = 0.0, val o2Level: Double = 0.0,
@@ -421,6 +456,18 @@ internal object Presets {
         Preset("E-Orgel mit Leslie", wave = 1, unison = 2, detune = 0.003, width = 0.6, o2Wave = 2, o2Semi = 12.0, o2Level = 0.4, o3Wave = 2, o3Semi = 19.0, o3Level = 0.2, attack = 0.01, sustain = 0.9, decay = 0.3, release = 0.15, fBase = 2200.0, res = 0.1, l1Target = 5, l1Amt = 0.5, l1Rate = 5.5, l2Target = 3, l2Amt = 0.25, l2Rate = 5.5, gateSteps = 16.0, level = 0.08)
     )
 
+    // Lautheits-Abgleich: jeder Klang wurde im Zusammenspiel gemessen und so eingestellt, dass alle
+    // Klänge einer Spur etwa gleich laut sind. Ein Klangwechsel verschiebt die Mischung dadurch nicht.
+    private val TRIM_BASS = doubleArrayOf(0.89, 1.33, 0.64, 1.54, 0.99, 0.90, 0.98, 1.21, 1.12, 1.00, 0.89, 0.94, 0.78, 1.33, 1.15, 1.12, 0.94, 1.09, 1.19, 0.76, 0.81, 1.05, 1.13, 0.94, 1.24, 1.19)
+    private val TRIM_LEAD = doubleArrayOf(1.34, 1.38, 0.51, 0.73, 0.88, 2.00, 1.37, 1.00, 1.59, 0.87, 0.72, 1.10, 0.98, 0.87, 1.13, 1.76, 1.08, 1.30, 0.61, 0.50, 0.50, 1.80, 1.48, 0.97, 0.82, 1.11, 0.89, 1.06, 1.17, 1.18, 0.97, 0.88, 1.59, 0.87, 1.17, 1.04, 1.00, 1.04, 1.02, 0.98, 0.61, 0.73, 1.11, 0.62)
+    private val TRIM_PAD = doubleArrayOf(1.04, 0.71, 1.10, 0.94, 0.70, 0.97, 1.18, 1.04, 0.80, 1.08, 1.09, 0.97, 0.81, 0.97, 0.90, 1.01, 1.00, 0.90, 1.28, 0.97, 1.23, 2.00, 1.21, 0.76, 1.35, 0.98, 1.38, 0.75, 0.71, 1.07, 1.21)
+
+    init {
+        for (i in BASS.indices) BASS[i].level *= TRIM_BASS.getOrElse(i) { 1.0 }
+        for (i in LEAD.indices) LEAD[i].level *= TRIM_LEAD.getOrElse(i) { 1.0 }
+        for (i in PAD.indices) PAD[i].level *= TRIM_PAD.getOrElse(i) { 1.0 }
+    }
+
     fun bass(i: Int) = BASS[i.coerceIn(0, BASS.size - 1)]
     fun lead(i: Int) = LEAD[i.coerceIn(0, LEAD.size - 1)]
     fun pad(i: Int) = PAD[i.coerceIn(0, PAD.size - 1)]
@@ -431,7 +478,10 @@ internal object Presets {
  * (bandbegrenzt), FM-Modus, Sub-Oszillator, 2- oder 4-Pol-Filter mit Hüllkurve.
  * Ergebnis steht nach next() in outL / outR.
  */
-internal class Voice(private val sr: Double) {
+internal class Voice(private val sr: Double, id: Int = 0) {
+    /** Bezugston für die Filter-Mitführung: höhere Töne klingen etwas heller, tiefere etwas dunkler. */
+    var keyRef = 60
+    private var snap = true
     var active = false
         private set
     var note = -1
@@ -500,7 +550,7 @@ internal class Voice(private val sr: Double) {
     private var ksLen = 100.0
     private var ksPrev = 0.0
     private var ksDecay = 0.996
-    private var seed = 12345
+    private var seed = 12345 + id * 7919
     // Klavier (Obertöne mit eigenem Ausklingen)
     private val pAmp = DoubleArray(7)
     private val pMul = DoubleArray(7)
@@ -512,7 +562,11 @@ internal class Voice(private val sr: Double) {
     }
 
     fun trigger(midi: Int, p: Preset, gateSamples: Double, tone: Double, vel: Double = 1.0) {
-        val f = 440.0 * Math.pow(2.0, (midi - 69) / 12.0)
+        // jede Note minimal verstimmt (wie bei analogen Oszillatoren) – macht Akkorde und Flächen lebendig
+        val drift = if (p.wave == 5) 0.0 else rnd() * 2.5
+        val f = 440.0 * Math.pow(2.0, (midi - 69 + drift / 100.0) / 12.0)
+        val track = Math.pow(2.0, (midi - keyRef) / 12.0 * 0.33).coerceIn(0.5, 2.0)
+        val bright = (0.7 + 0.3 * vel).coerceIn(0.6, 1.1)
         note = midi
         wave = p.wave
         n = if (p.wave == 4 || p.wave == 5) 1 else p.unison.coerceIn(1, 7)
@@ -526,7 +580,7 @@ internal class Voice(private val sr: Double) {
             val pan = if (n == 1) 0.0 else (if (u and 1 == 0) -1.0 else 1.0) * Math.abs(x) * p.width
             pl[u] = Math.sqrt(0.5 * (1.0 - pan))
             pr[u] = Math.sqrt(0.5 * (1.0 + pan))
-            if (fresh) ph[u] = (u * 0.37) % 1.0
+            if (fresh) ph[u] = if (n == 1) 0.0 else 0.5 + rnd() * 0.5
         }
         if (wave == 4) {
             // Saite mit gefiltertem Rauschen "anzupfen"
@@ -584,8 +638,9 @@ internal class Voice(private val sr: Double) {
         dMul = decayMul(p.decay, sr)
         rMul = decayMul(p.release / 4.0, sr)
         gate = gateSamples.toLong()
-        fBase = p.fBase * tone
-        fAmt = p.fAmt * tone
+        fBase = p.fBase * tone * track * (0.85 + 0.15 * bright)
+        fAmt = p.fAmt * tone * track * bright
+        snap = fresh
         fEnv = 1.0
         fMul = Math.pow(decayMul(p.fDecay, sr), 16.0)
         res = p.res
@@ -755,8 +810,12 @@ internal class Voice(private val sr: Double) {
                 fmDepth = fm
             }
             val fc = ((fBase + fAmt * fEnv) * cutMul).coerceIn(30.0, 18000.0)
-            if (ladder && fType == 0) { ladL.set(fc, res); if (stereo) ladR.set(fc, res) }
-            else { val q = 0.6 + res * 6.0; svfL.set(fc, q); if (stereo) svfR.set(fc, q) }
+            if (snap) {
+                snap = false
+                if (ladder && fType == 0) { ladL.set(fc, res); ladR.set(fc, res) }
+                else { val q = 0.6 + res * 6.0; svfL.set(fc, q); svfR.set(fc, q) }
+            } else if (ladder && fType == 0) { ladL.glide(fc, res, 16); if (stereo) ladR.glide(fc, res, 16) }
+            else { val q = 0.6 + res * 6.0; svfL.glide(fc, q, 16); if (stereo) svfR.glide(fc, q, 16) }
             fEnv *= fMul
             if (pAmt != 0.0) pEnv *= pMulV
             val semis = pAmt * pEnv + modSemi
@@ -1096,22 +1155,37 @@ internal class Reverb(sr: Int = 44100) {
     private val stL = DoubleArray(8)
     private val stR = DoubleArray(8)
     var feedback = 0.84
+    private var dampK = Math.pow(0.3, 1.0 / k)
     var damp = 0.3
+        set(v) { if (v == field) return; field = v; dampK = Math.pow(v.coerceIn(0.01, 0.95), 1.0 / k) }
     var outL = 0.0
     var outR = 0.0
+    private val d1 = DoubleArray((142 * k).toInt())
+    private val d2 = DoubleArray((107 * k).toInt())
+    private var d1i = 0
+    private var d2i = 0
 
     fun process(x: Double) {
         hpState += hpA * (x - hpState)
         val delayed = pre[preI]
         pre[preI] = (x - hpState) * 0.03
         if (++preI >= pre.size) preI = 0
-        val inp = delayed
+        // zwei kurze Allpässe verwischen den Einsatz, bevor er in die Hallschleifen geht
+        var inp = delayed
+        var o1 = d1[d1i]
+        var w1 = inp + o1 * 0.55
+        d1[d1i] = w1; inp = o1 - w1 * 0.55
+        if (++d1i >= d1.size) d1i = 0
+        o1 = d2[d2i]
+        w1 = inp + o1 * 0.55
+        d2[d2i] = w1; inp = o1 - w1 * 0.55
+        if (++d2i >= d2.size) d2i = 0
         var l = 0.0
         var r = 0.0
         for (i in 0 until 8) {
             val bl = cL[i]; var j = ciL[i]
             val o = bl[j]
-            stL[i] = o * (1.0 - damp) + stL[i] * damp
+            stL[i] = o * (1.0 - dampK) + stL[i] * dampK
             bl[j] = inp + stL[i] * feedback
             if (++j >= bl.size) j = 0
             ciL[i] = j
@@ -1119,7 +1193,7 @@ internal class Reverb(sr: Int = 44100) {
 
             val br = cR[i]; var m = ciR[i]
             val o2 = br[m]
-            stR[i] = o2 * (1.0 - damp) + stR[i] * damp
+            stR[i] = o2 * (1.0 - dampK) + stR[i] * dampK
             br[m] = inp + stR[i] * feedback
             if (++m >= br.size) m = 0
             ciR[i] = m

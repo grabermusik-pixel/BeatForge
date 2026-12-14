@@ -17,6 +17,10 @@ object WavExport {
     const val NORM_NONE = 0
     const val NORM_PEAK = 1
     const val NORM_SPOTIFY = 2
+    /** Laut für DJ-Sets: der Limiter verdichtet den Titel auf etwa -10 LUFS. */
+    const val NORM_LOUD = 3
+    const val LOUD_LUFS = -10.0
+    const val MAX_LIMIT_DB = 5.0
     /** Spotify: Ziel -14 LUFS, Spitzen höchstens -1 dBTP. */
     const val TARGET_LUFS = -14.0
     const val MAX_TRUE_PEAK = -1.0
@@ -38,7 +42,7 @@ object WavExport {
     ): Loudness {
         val sr = 44100
         val meter = LoudnessMeter(sr)
-        pass(src, vocal, mode, frames(src, mode, loops, sr), sr, 1f, 16, null, hq, limiter, meter, onProgress)
+        pass(src, vocal, mode, frames(src, mode, loops, sr), sr, 1f, 16, null, hq, limiter, meter, 1.0, onProgress)
         return meter.result()
     }
 
@@ -59,6 +63,32 @@ object WavExport {
         var result: Loudness? = null
         // ohne Pegelanpassung muss der Limiter an bleiben, sonst könnte die Datei übersteuern
         val useLimiter = limiter || norm == NORM_NONE
+        if (norm == NORM_LOUD) {
+            // 1) schnelle Messung ohne Limiter: Lautheit und höchste Spitze des Titels
+            val m0 = LoudnessMeter(sr)
+            pass(src, vocal, mode, total, sr, 1f, bits, null, false, false, m0) { onProgress(it * 0.1f) }
+            val raw = m0.result()
+            // Der Limiter darf die lauteste Stelle um höchstens MAX_LIMIT_DB absenken – mehr würde hörbar pumpen
+            val maxPre = -0.3 - raw.truePeak + MAX_LIMIT_DB
+            var preDb = Math.min(maxPre, LOUD_LUFS - raw.lufs + 1.5).coerceIn(-12.0, 24.0)
+            // 2) mit Limiter schnell nachmessen und einmal nachstellen
+            val mq = LoudnessMeter(sr)
+            pass(src, vocal, mode, total, sr, 1f, bits, null, false, true, mq, Math.pow(10.0, preDb / 20.0)) { onProgress(0.1f + it * 0.1f) }
+            val q = mq.result()
+            val f1 = q.lufs + Math.min(0.0, MAX_TRUE_PEAK - q.truePeak)
+            if (f1 < LOUD_LUFS - 0.4) preDb = Math.min(maxPre, preDb + (LOUD_LUFS - f1) * 1.3)
+            else if (f1 > LOUD_LUFS + 0.4) preDb -= f1 - LOUD_LUFS
+            val pre = Math.pow(10.0, preDb.coerceIn(-12.0, 24.0) / 20.0)
+            // 3) in voller Qualität messen, 4) als Ganzes so einpegeln, dass die Spitzen unter -1 dBTP bleiben
+            val m1 = LoudnessMeter(sr)
+            pass(src, vocal, mode, total, sr, 1f, bits, null, hq, true, m1, pre) { onProgress(0.2f + it * 0.4f) }
+            val m = m1.result()
+            val g = Math.min(LOUD_LUFS - m.lufs, MAX_TRUE_PEAK - m.truePeak)
+            writeHeader(out, total, sr, bits)
+            pass(src, vocal, mode, total, sr, Math.pow(10.0, g / 20.0).toFloat(), bits, out, hq, true, null, pre) { onProgress(0.6f + it * 0.4f) }
+            out.flush()
+            return Loudness(m.lufs + g, m.truePeak + g)
+        }
         if (norm != NORM_NONE) {
             val meter = LoudnessMeter(sr)
             pass(src, vocal, mode, total, sr, 1f, bits, null, hq, useLimiter, meter) { onProgress(it * 0.5f) }
@@ -75,7 +105,7 @@ object WavExport {
 
     private fun pass(
         src: Project, vocal: Engine.VocalClip?, mode: Int, total: Long, sr: Int,
-        gain: Float, bits: Int, out: OutputStream?, hq: Boolean, limiter: Boolean, meter: LoudnessMeter?, onProgress: (Float) -> Unit
+        gain: Float, bits: Int, out: OutputStream?, hq: Boolean, limiter: Boolean, meter: LoudnessMeter?, pre: Double = 1.0, onProgress: (Float) -> Unit
     ): Float {
         val p = Project.parse(src.serialize()) ?: return 0f
         p.metronome = false
@@ -84,6 +114,7 @@ object WavExport {
         val eng = Engine(sr * os)
         eng.project = p
         eng.limiterOn = limiter
+        eng.outGain = pre
         eng.vocal = vocal
         eng.songMode = mode == SONG
         eng.startNow(0)

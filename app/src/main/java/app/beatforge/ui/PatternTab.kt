@@ -193,6 +193,7 @@ private fun RollView(vm: MainViewModel, pat: Pat, track: Int, playCol: Int, v: I
             Pill("Effekte", color = TrackColors[track], selected = true) { openFx(track) }
             Pill("Würfeln") { vm.regen(track) }
             Pill("Leeren") { vm.edit { arr.fill(-1) } }
+            if (track == Tracks.LEAD) Pill("Folgt den Akkorden", selected = p.leadFollow) { vm.edit { p.leadFollow = !p.leadFollow } }
             Text(
                 if (last >= 0) "Ton: ${Scales.midiName(midiOf(last))}" else "Ton: –",
                 color = TrackColors[track], fontSize = 15.sp, fontWeight = FontWeight.Bold
@@ -237,6 +238,7 @@ private fun RollView(vm: MainViewModel, pat: Pat, track: Int, playCol: Int, v: I
         }
         Label(
             if (track == Tracks.BASS) "Tippen oder waagerecht wischen. Jeder gesetzte Ton erklingt kurz, sein Name steht oben und links. Der Bass wandert mit den Akkorden mit."
+            else if (p.leadFollow) "Tippen oder waagerecht wischen. Die Tonnamen gelten für den ersten Akkord – in den anderen Takten wandert die Melodie mit dem Akkord mit. „Folgt den Akkorden“ ausschalten, wenn jeder Takt genau gleich klingen soll."
             else "Tippen oder waagerecht wischen. Jeder gesetzte Ton erklingt kurz, sein Name steht oben und links. Nur Töne der Tonart."
         )
     }

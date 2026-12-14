@@ -373,13 +373,33 @@ class MainViewModel(private val platform: Platform) {
 
     // ------------------------------------------------------------- Generator
 
-    fun generate(style: Style) {
+    /** Auswahl im Start-Reiter: Stil, Stimmung und Aufbau für den nächsten neuen Track. */
+    var pickStyle by mutableStateOf(project.style)
+    var pickMood by mutableIntStateOf(Generator.MOOD_AUTO)
+    var pickTemplate by mutableIntStateOf(0)
+
+    fun generate(style: Style) { pickStyle = style; createTrack() }
+
+    /** Neuen Track aus der Auswahl erzeugen und gleich anspielen. */
+    fun createTrack() {
+        val style = pickStyle
         edit {
-            Generator.generate(project, style, Random.Default)
+            Generator.generate(project, style, Random.Default, pickMood, pickTemplate)
             selectedSection = 0
         }
         if (playing && songMode) { engine.startSection = 0; engine.requestStart(0) }
-        message = "Neuer ${style.label}-Track. ↶ holt den alten zurück."
+        else if (!playing && !vocalRecording) togglePlay()
+        message = "Neuer ${style.label}-Track in ${Scales.NOTE_NAMES[project.root]} ${Scales.NAMES[project.scale]}, ${project.bpm} BPM. ↶ holt den alten zurück."
+    }
+
+    /** Nur einen Teil neu erfinden (Melodie, Bass, Akkorde, Drums oder Klänge) – in den Bausteinen A–D. */
+    fun reroll(what: Int) {
+        edit { Generator.reroll(project, what, Random.Default) }
+        if (!playing && !vocalRecording) togglePlay()
+        message = when (what) {
+            Generator.REROLL_SOUNDS -> "Andere Klänge: ${project.soundNames(Tracks.BASS)[project.soundPos(Tracks.BASS)]}, ${project.soundNames(Tracks.LEAD)[project.soundPos(Tracks.LEAD)]}, ${project.soundNames(Tracks.PAD)[project.soundPos(Tracks.PAD)]}."
+            else -> "Neu in den Bausteinen A–D. ↶ holt den alten Stand zurück."
+        }
     }
 
     /** Von null beginnen: leere Patterns, kein Song-Aufbau. */
@@ -476,23 +496,7 @@ class MainViewModel(private val platform: Platform) {
     fun smoothSong() {
         val secs = project.sections
         if (secs.size < 2) { message = "Dafür braucht der Song mindestens zwei Abschnitte."; return }
-        edit {
-            for (i in secs.indices) {
-                val cur = secs[i]
-                val next = secs.getOrNull(i + 1)
-                val peakNext = next != null && (next.type == Section.DROP || next.type == Section.CHORUS)
-                if (peakNext) {
-                    cur.fill = true
-                    cur.fx = if (cur.type == Section.BREAK) 3 else 0      // Break: Ton-Riser, sonst Riser + Wirbel
-                    if (cur.type == Section.BUILD) cur.sweep = 1
-                    next!!.shot = 2                                         // Crash auf den Einsatz
-                }
-                if (next != null && next.type == Section.BREAK && (cur.type == Section.DROP || cur.type == Section.CHORUS)) next.shot = 3
-                if (cur.type == Section.OUTRO && i == secs.size - 1) cur.sweep = 2
-            }
-            if (project.blendBars < 2) project.blendBars = 2
-            project.phraseFills = true
-        }
+        edit { PhraseHelper.smooth(project) }
         message = "Übergänge, Filterfahrten und One-Shots gesetzt. ↶ nimmt es zurück."
     }
 

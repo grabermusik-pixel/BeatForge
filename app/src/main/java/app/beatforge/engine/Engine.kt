@@ -21,6 +21,10 @@ class Engine(val sr: Int = 44100) {
     @Volatile var autoEvolve = false
     /** Master-Limiter. Beim verlustfreien Export aus: dort wird stattdessen der ganze Titel gleichmäßig leiser gestellt. */
     @Volatile var limiterOn = true
+    /** Zusätzliche Verstärkung vor dem Limiter (nur für den lauten Export). */
+    @Volatile var outGain = 1.0
+    /** Obergrenze des Limiters (linear). */
+    @Volatile var limCeil = 0.97
     /** Song-Modus: bei diesem Abschnitt beginnen / den laufenden Abschnitt wiederholen. */
     @Volatile var startSection = 0
     /** Loop-Bereich im Song: Abschnitte von..bis werden wiederholt (-1 = aus). */
@@ -70,10 +74,11 @@ class Engine(val sr: Int = 44100) {
     private val hat = Hat(srD, noise, false)
     private val ohat = Hat(srD, noise, true)
     private val perc = Perc(srD, noise)
-    private val bassV = Voice(srD)
-    private val leadV = Array(4) { Voice(srD) }
-    private val padV = Array(8) { Voice(srD) }
-    private val keyV = Array(6) { Voice(srD) }
+    private val bassV = Voice(srD, 1).also { it.keyRef = REF_BASS }
+    private val leadV = Array(4) { Voice(srD, 10 + it).also { v -> v.keyRef = REF_LEAD } }
+    private val padV = Array(8) { Voice(srD, 20 + it).also { v -> v.keyRef = REF_PAD } }
+    private val keyV = Array(6) { Voice(srD, 40 + it) }
+    private val padNotes = IntArray(4)
     private val shots = Array(4) { OneShot(srD, noise) }
     private var shotIdx = 0
     private var leadIdx = 0
@@ -331,6 +336,8 @@ class Engine(val sr: Int = 44100) {
         val master = p.masterVol.toDouble().let { it * it * 1.5625 * 0.5 }
         val comp = p.masterComp.toDouble()
         val compMakeup = Math.pow(10.0, comp * 5.0 / 20.0)
+        val og = outGain
+        val ceil = limCeil
 
         // Stimme
         val voc = vocal
@@ -488,6 +495,8 @@ class Engine(val sr: Int = 44100) {
                 left *= g; right *= g
             }
 
+            if (og != 1.0) { left *= og; right *= og }
+
             if (clickEnv > 1e-4) {
                 clickPh += clickFreq / srD
                 if (clickPh >= 1.0) clickPh -= 1.0
@@ -498,7 +507,7 @@ class Engine(val sr: Int = 44100) {
 
             // Limiter: fängt Spitzen ab, ohne den Klang zu färben
             val peak = Math.max(Math.abs(left), Math.abs(right))
-            val want = if (peak > 0.97) 0.97 / peak else 1.0
+            val want = if (peak > ceil) ceil / peak else 1.0
             if (want <= limHold) { limHold = want; limHoldCnt = laN } else if (--limHoldCnt <= 0) limHold = want
             limGain += (limHold - limGain) * (if (limHold < limGain) limAtt else limRel)
             val dl0 = laL[laI]
@@ -661,6 +670,7 @@ class Engine(val sr: Int = 44100) {
         if (silence && st == 12) { bassV.release(); for (v in leadV) v.release(); for (v in padV) v.release() }
         val style = p.style
         val kit = p.sound[0].coerceIn(0, SoundNames.KITS.size - 1)
+        val hum = p.human.toDouble()
         curSt = st; curPat = pat; curChordOff = chordOff; curMask = mask
         curSweep = sec?.sweep ?: 0; curSecBars = sec?.bars ?: 4
 
@@ -679,10 +689,10 @@ class Engine(val sr: Int = 44100) {
             }
             if (v > 0) when (t) {
                 Tracks.KICK -> { kick.trig(kit, v); duck = 1.0 }
-                Tracks.CLAP -> clap.trig(kit, v)
-                Tracks.HAT -> { hat.trig(kit, v); ohat.choke() }
-                Tracks.OPEN_HAT -> ohat.trig(kit, v)
-                Tracks.PERC -> perc.trig(p.sound[4], v)
+                Tracks.CLAP -> clap.trig(kit, v, 1.0 + noise.next() * 0.05 * hum, hum)
+                Tracks.HAT -> { hat.trig(kit, v, groove(HAT_GROOVE, st, hum, 0.10), hum); ohat.choke() }
+                Tracks.OPEN_HAT -> ohat.trig(kit, v, 1.0 + noise.next() * 0.06 * hum, hum * 0.5)
+                Tracks.PERC -> perc.trig(p.sound[4], v, groove(PERC_GROOVE, st, hum, 0.12), hum)
             }
         }
         if (fillBar && st == 0 && (fx == 0 || fx == 1 || fx == 3)) { riserLen = 16 * sps; riserPos = 0.0; riserTone = fx == 3; tonePh = 0.0 }
@@ -691,7 +701,7 @@ class Engine(val sr: Int = 44100) {
         val bd = p.pats[trkPat[Tracks.BASS]].bass[st]
         if (bd >= 0 && mask and 32 != 0 && st != suppressBass && !silence) {
             val pr = p.presetFor(Tracks.BASS)
-            bassV.trigger(Scales.bassBase(p.root) + Scales.semis(p.scale, bd + chordOff), pr, pr.gateSteps * sps, tone(p, 0))
+            bassV.trigger(Scales.bassBase(p.root) + Scales.semis(p.scale, bd + chordOff), pr, pr.gateSteps * sps, tone(p, 0), groove(NOTE_GROOVE, st, hum, 0.04))
         }
         if (st == suppressBass) suppressBass = -1
 
@@ -699,7 +709,7 @@ class Engine(val sr: Int = 44100) {
         val ld = p.pats[trkPat[Tracks.LEAD]].lead[st]
         if (ld >= 0 && mask and 64 != 0 && st != suppressLead && !silence) {
             val pr = p.presetFor(Tracks.LEAD)
-            leadV[leadIdx].trigger(Scales.leadBase(p.root) + Scales.semis(p.scale, ld), pr, pr.gateSteps * sps, tone(p, 1))
+            leadV[leadIdx].trigger(Scales.leadBase(p.root) + Scales.semis(p.scale, ld + (if (p.leadFollow) chordOff else 0)), pr, pr.gateSteps * sps, tone(p, 1), groove(NOTE_GROOVE, st, hum, 0.06))
             leadIdx = (leadIdx + 1) and 3
         }
         if (st == suppressLead) suppressLead = -1
@@ -710,14 +720,25 @@ class Engine(val sr: Int = 44100) {
             val base = Scales.padBase(p.root)
             val gate = 16 * sps - 0.03 * srD
             val t = tone(p, 2)
-            padNote(base + Scales.semis(p.scale, chordOff), pr, gate, t)
             if (style.powerChords) {
+                padNote(base + Scales.semis(p.scale, chordOff), pr, gate, t)
                 padNote(base + Scales.semis(p.scale, chordOff + 4), pr, gate, t)
                 padNote(base + Scales.semis(p.scale, chordOff + 7), pr, gate, t)
             } else {
-                padNote(base + Scales.semis(p.scale, chordOff + 2), pr, gate, t)
-                padNote(base + Scales.semis(p.scale, chordOff + 4), pr, gate, t)
-                padNote(base + Scales.semis(p.scale, chordOff + 6), pr, gate, t)
+                // Stimmführung: alle Akkordtöne bleiben in derselben Oktavlage. Gemeinsame Töne bleiben
+                // liegen, die übrigen bewegen sich nur einen kleinen Schritt – statt dass der ganze
+                // Akkord als Block springt.
+                for (i in 0 until 4) {
+                    var n = base + Scales.semis(p.scale, chordOff + i * 2)
+                    while (n >= base + 9) n -= 12
+                    while (n < base - 3) n += 12
+                    padNotes[i] = n
+                }
+                for (i in 0 until 4) {
+                    var dup = false
+                    for (j in 0 until i) if (padNotes[j] == padNotes[i]) dup = true
+                    if (!dup) padNote(padNotes[i], pr, gate, t)
+                }
             }
         }
 
@@ -727,6 +748,10 @@ class Engine(val sr: Int = 44100) {
         uiSection = if (song) secIdx else -1
         uiSecBar = barInSec; uiSongBar = songBar
     }
+
+    /** Betonung eines Schritts: festes Muster je Zählzeit plus kleine zufällige Schwankung. */
+    private fun groove(table: DoubleArray, st: Int, hum: Double, jitter: Double): Double =
+        1.0 + ((table[st and 3] - 1.0) + noise.next() * jitter) * hum
 
     private fun barsToSamples(p: Project, bars: Int): Long = Math.round(bars * srD * 240.0 / p.bpm)
 
@@ -761,6 +786,7 @@ class Engine(val sr: Int = 44100) {
                     }
                     val v = keyV[keyIdx]
                     keyIdx = (keyIdx + 1) % keyV.size
+                    v.keyRef = refFor(tr)
                     v.trigger(midi, pr, srD * 0.25, tone(p, (tr - Tracks.BASS).coerceIn(0, 2)))
                     v.note = -2
                 }
@@ -773,6 +799,8 @@ class Engine(val sr: Int = 44100) {
         shots[shotIdx].trig(kind, srD * 240.0 / p.bpm)
         shotIdx = (shotIdx + 1) and 3
     }
+
+    private fun refFor(track: Int): Int = when (track) { Tracks.BASS -> REF_BASS; Tracks.PAD -> REF_PAD; else -> REF_LEAD }
 
     private fun keyPreset(p: Project): Preset = when (keyTarget) {
         Tracks.BASS -> p.presetFor(Tracks.BASS)
@@ -815,6 +843,7 @@ class Engine(val sr: Int = 44100) {
             for (i in 0 until count) {
                 val v = keyV[keyIdx]
                 keyIdx = (keyIdx + 1) % keyV.size
+                v.keyRef = refFor(keyTarget)
                 v.trigger(notes[i], pr, srD * 20.0, t, if (count > 1) 0.7 else 1.0)
                 v.note = midi
             }
@@ -841,7 +870,8 @@ class Engine(val sr: Int = 44100) {
             val d = Scales.nearestDegree(p.scale, midi - Scales.bassBase(p.root)) - curChordOff
             pat.bass[stepPos] = d.coerceIn(0, Pat.DEGREES - 1)
         } else {
-            pat.lead[stepPos] = Scales.nearestDegree(p.scale, midi - Scales.leadBase(p.root))
+            val d = Scales.nearestDegree(p.scale, midi - Scales.leadBase(p.root)) - (if (p.leadFollow) curChordOff else 0)
+            pat.lead[stepPos] = d.coerceIn(0, Pat.DEGREES - 1)
         }
     }
 
@@ -878,6 +908,7 @@ class Engine(val sr: Int = 44100) {
         arpIdx++
         val v = keyV[keyIdx]
         keyIdx = (keyIdx + 1) % keyV.size
+        v.keyRef = refFor(keyTarget)
         v.trigger(midi, keyPreset(p), period * 0.8, keyTone(p))
         v.note = -2
         val pat = curPat
@@ -894,6 +925,13 @@ class Engine(val sr: Int = 44100) {
         val ARP_MODES = arrayOf("Auf", "Ab", "Auf + Ab", "Zufall", "Wie gespielt")
         val ARP_RATES = arrayOf("1/4", "1/8", "1/16", "1/32", "1/8 Triole", "1/16 Triole")
         /** Länge eines Arp-Tons in Sechzehnteln. */
+        const val REF_BASS = 44
+        const val REF_LEAD = 70
+        const val REF_PAD = 56
+        // Betonung je Sechzehntel innerhalb eines Schlags (1 = volle Stärke)
+        private val HAT_GROOVE = doubleArrayOf(0.85, 0.66, 1.0, 0.74)
+        private val PERC_GROOVE = doubleArrayOf(1.0, 0.82, 0.92, 0.78)
+        private val NOTE_GROOVE = doubleArrayOf(1.0, 0.84, 0.94, 0.86)
         private val ARP_STEPS = doubleArrayOf(4.0, 2.0, 1.0, 0.5, 4.0 / 3.0, 2.0 / 3.0)
     }
 }

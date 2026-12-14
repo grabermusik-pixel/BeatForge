@@ -95,6 +95,29 @@ object PhraseHelper {
         else -> ALL
     }
 
+    /**
+     * Song glätten: Übergänge vor Höhepunkten, Filterfahrten in Aufbau und Outro, ein Crash auf jeden
+     * Einsatz, Überblenden der Spuren und kleine Fills am Ende jeder 8-Takt-Phrase.
+     */
+    fun smooth(p: Project) {
+        val secs = p.sections
+        for (i in secs.indices) {
+            val cur = secs[i]
+            val next = secs.getOrNull(i + 1)
+            val peakNext = next != null && (next.type == Section.DROP || next.type == Section.CHORUS)
+            if (peakNext) {
+                cur.fill = true
+                cur.fx = if (cur.type == Section.BREAK) 3 else 0      // Break: Ton-Riser, sonst Riser + Wirbel
+                if (cur.type == Section.BUILD) cur.sweep = 1
+                next!!.shot = 2                                         // Crash auf den Einsatz
+            }
+            if (next != null && next.type == Section.BREAK && (cur.type == Section.DROP || cur.type == Section.CHORUS)) next.shot = 3
+            if (cur.type == Section.OUTRO && i == secs.size - 1) cur.sweep = 2
+        }
+        if (p.blendBars < 2) p.blendBars = 2
+        p.phraseFills = true
+    }
+
     /** Prüft den Aufbau und gibt verständliche Tipps zurück. */
     fun hints(p: Project): List<String> {
         val secs = p.sections

@@ -291,6 +291,10 @@ class Project {
     val plug = Array(Tracks.COUNT) { FloatArray(PLUGINS.size) }
     /** Song: alle 8 Takte ein kleiner Trommel-Übergang, damit lange Abschnitte lebendig bleiben. */
     @Volatile var phraseFills: Boolean = false
+    /** Melodie wandert mit den Akkorden mit (wie der Bass) – ergibt eine Tonfolge über 4 Takte. */
+    @Volatile var leadFollow: Boolean = false
+    /** Lebendigkeit 0 .. 1: Betonungen und kleine Schwankungen bei Drums, Bass und Melodie. */
+    @Volatile var human: Float = 0.6f
     /** Verzerrung je Spur 0 .. 1. */
     val dist = FloatArray(Tracks.COUNT)
     /** Klangauswahl: Drum-Kit, Bass, Lead, Pad, Percussion-Instrument. */
@@ -321,7 +325,7 @@ class Project {
         sections = o.sections.map { it.copy() }
         o.vol.copyInto(vol); o.pan.copyInto(pan); o.mute.copyInto(mute); o.solo.copyInto(solo)
         o.rev.copyInto(rev); o.del.copyInto(del); o.tone.copyInto(tone)
-        o.sound.copyInto(sound); o.dist.copyInto(dist); for (t in plug.indices) o.plug[t].copyInto(plug[t]); phraseFills = o.phraseFills; o.side.copyInto(side); sidechainOn = o.sidechainOn; for (t in eq.indices) o.eq[t].copyInto(eq[t]); masterComp = o.masterComp
+        o.sound.copyInto(sound); o.dist.copyInto(dist); for (t in plug.indices) o.plug[t].copyInto(plug[t]); phraseFills = o.phraseFills; leadFollow = o.leadFollow; human = o.human; o.side.copyInto(side); sidechainOn = o.sidechainOn; for (t in eq.indices) o.eq[t].copyInto(eq[t]); masterComp = o.masterComp
         masterVol = o.masterVol; masterFilter = o.masterFilter
         vocPitch = o.vocPitch; vocHarmony = o.vocHarmony; vocRobot = o.vocRobot
         vocPhone = o.vocPhone; vocLatencyMs = o.vocLatencyMs
@@ -356,6 +360,7 @@ class Project {
         append(";side=").append(side.joinToString(",")).append(";sideon=").append(if (sidechainOn) 1 else 0)
         for (t in plug.indices) if (plug[t].any { it != 0f }) append(";plug").append(t).append('=').append(plug[t].joinToString(","))
         append(";pfill=").append(if (phraseFills) 1 else 0)
+        append(";lfol=").append(if (leadFollow) 1 else 0).append(";hum=").append(human)
         append(";dist=").append(dist.joinToString(","))
         append(";sound=").append(sound.joinToString(","))
         for (t in eq.indices) if (eq[t].any { it != 0f }) append(";eq").append(t).append('=').append(eq[t].joinToString(","))
@@ -456,6 +461,8 @@ class Project {
                 if (m.containsKey("dist")) floats("dist", p.dist, 0f, 1f)
                 for (t in p.plug.indices) m["plug$t"]?.split(',')?.forEachIndexed { i, x -> if (i < p.plug[t].size) p.plug[t][i] = (x.toFloatOrNull() ?: 0f).coerceIn(0f, 1f) }
                 p.phraseFills = m["pfill"] == "1"
+                p.leadFollow = m["lfol"] == "1"
+                p.human = (m["hum"]?.toFloatOrNull() ?: 0.6f).coerceIn(0f, 1f)
                 if (m.containsKey("side")) { floats("side", p.side, 0f, 1f); p.sidechainOn = m["sideon"] != "0" }
                 m.getValue("sound").split(',').forEachIndexed { i, s -> if (i < p.sound.size) p.sound[i] = s.toInt().coerceIn(0, 999) }
                 p.userInst = Patch.decode(m["inst"])
