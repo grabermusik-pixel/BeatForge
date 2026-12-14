@@ -1,0 +1,4 @@
+b1a313fdb9b39507f765fdadd58f5b0a4a1efa9a5b4a2fdec84146d4e993c67d  BeatForge-Mac-AppleSilicon.dmg
+ee910635a9c6721b147e18f42e82b64210d3bdade3ff74e5536e411c7175c352  BeatForge-Mac-AppleSilicon.zip
+9abc59c433107744b32d7719218e923281e2b19c5367204f2a542855a281c455  BeatForge-Mac-Intel.dmg
+95c83887e4dd6a7f50a1ce3e9d40104044f0a3d5e50a41565b0646c35c4173a7  BeatForge-Mac-Intel.zip
