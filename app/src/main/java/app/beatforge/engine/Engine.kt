@@ -87,7 +87,11 @@ class Engine(val sr: Int = 44100) {
     private val shifter = PitchShifter()
     private val harmShifter = PitchShifter()
     private val phoneF = Svf(srD).also { it.set(1300.0, 0.9) }
-    private val trackF = Array(Tracks.COUNT + 2) { Svf(srD) }   // 9 = Pad rechts, 10 = Lead rechts
+    private val trackF = Array(Tracks.COUNT * 2) { Svf(srD) }   // Spur t links, t + 9 rechts
+    private val plugFx = Array(Tracks.COUNT) { TrackFx(srD) }
+    private val plugOn = BooleanArray(Tracks.COUNT)
+    private val xl = DoubleArray(Tracks.COUNT)
+    private val xr = DoubleArray(Tracks.COUNT)
     private val filtOn = BooleanArray(Tracks.COUNT)
     private val masterFL = Svf(srD)
     private val masterFR = Svf(srD)
@@ -120,7 +124,7 @@ class Engine(val sr: Int = 44100) {
     private val dsOut = DoubleArray(Tracks.COUNT)
     private val eqGain = Array(Tracks.COUNT) { FloatArray(Project.EQ_BANDS) }     // zuletzt berechnete Stellung
     private val eqC = Array(Tracks.COUNT) { DoubleArray(Project.EQ_BANDS * 5) }   // b0 b1 b2 a1 a2 je Band
-    private val eqZ = Array(Tracks.COUNT + 2) { DoubleArray(Project.EQ_BANDS * 2) }
+    private val eqZ = Array(Tracks.COUNT * 2) { DoubleArray(Project.EQ_BANDS * 2) }
     private var compEnv = 0.0
     private val compAtt = 1.0 - decayMul(0.010, srD)
     private val compRel = 1.0 - decayMul(0.150, srD)
@@ -293,6 +297,11 @@ class Engine(val sr: Int = 44100) {
                 if (gv != eqGain[t][b]) { eqGain[t][b] = gv; eqCoeffs(t, b, gv) }
             }
             eqOn[t] = anyEq
+            val pv = p.plug[t]
+            var anyPlug = false
+            for (x in pv) if (x > 0f) anyPlug = true
+            plugOn[t] = anyPlug
+            if (anyPlug) plugFx[t].setup(pv)
             sd[t] = if (p.sidechainOn && t != Tracks.KICK) p.side[t].toDouble() else 0.0
             val dv = p.dist[t].toDouble()
             dsOn[t] = dv > 0.01
@@ -302,8 +311,7 @@ class Engine(val sr: Int = 44100) {
             if (filtOn[t]) {
                 val fc = 20000.0 * Math.pow(2.0, -(1.0 - cut) * 7.0)
                 trackF[t].set(fc, 0.9)
-                if (t == Tracks.PAD) trackF[9].set(fc, 0.9)
-                if (t == Tracks.LEAD) trackF[10].set(fc, 0.9)
+                trackF[t + Tracks.COUNT].set(fc, 0.9)
             }
         }
 
@@ -401,45 +409,29 @@ class Engine(val sr: Int = 44100) {
             }
             if (posOn) pos++
 
-            // Spur-Filter (Automation)
-            if (filtOn[0]) k = trackF[0].lp(k)
-            if (filtOn[1]) c = trackF[1].lp(c)
-            if (filtOn[2]) h = trackF[2].lp(h)
-            if (filtOn[3]) o = trackF[3].lp(o)
-            if (filtOn[4]) pc = trackF[4].lp(pc)
-            if (filtOn[5]) b = trackF[5].lp(b)
-            if (filtOn[6]) { ll = trackF[6].lp(ll); lr = trackF[10].lp(lr) }
-            if (filtOn[7]) { pl = trackF[7].lp(pl); pr = trackF[9].lp(pr) }
-            if (filtOn[8]) vs = trackF[8].lp(vs)
-
-            // EQ je Spur
-            if (eqOn[0]) k = eq(0, 0, k)
-            if (eqOn[1]) c = eq(1, 1, c)
-            if (eqOn[2]) h = eq(2, 2, h)
-            if (eqOn[3]) o = eq(3, 3, o)
-            if (eqOn[4]) pc = eq(4, 4, pc)
-            if (eqOn[5]) b = eq(5, 5, b)
-            if (eqOn[6]) { ll = eq(6, 6, ll); lr = eq(6, 10, lr) }
-            if (eqOn[7]) { pl = eq(7, 7, pl); pr = eq(7, 9, pr) }
-            if (eqOn[8]) vs = eq(8, 8, vs)
-
-            // Verzerrung je Spur
-            if (dsOn[0]) k = sat(k * dsIn[0]) * dsOut[0]
-            if (dsOn[1]) c = sat(c * dsIn[1]) * dsOut[1]
-            if (dsOn[2]) h = sat(h * dsIn[2]) * dsOut[2]
-            if (dsOn[3]) o = sat(o * dsIn[3]) * dsOut[3]
-            if (dsOn[4]) pc = sat(pc * dsIn[4]) * dsOut[4]
-            if (dsOn[5]) b = sat(b * dsIn[5]) * dsOut[5]
-            if (dsOn[6]) { ll = sat(ll * dsIn[6]) * dsOut[6]; lr = sat(lr * dsIn[6]) * dsOut[6] }
-            if (dsOn[7]) { pl = sat(pl * dsIn[7]) * dsOut[7]; pr = sat(pr * dsIn[7]) * dsOut[7] }
-            if (dsOn[8]) vs = sat(vs * dsIn[8]) * dsOut[8]
-
-            val pm = (pl + pr) * 0.5
-            val l = (ll + lr) * 0.5
-            var left = k * gl[0] + c * gl[1] + h * gl[2] + o * gl[3] + pc * gl[4] + b * gl[5] + ll * gl[6] + pl * gl[7] + vs * gl[8]
-            var right = k * gr[0] + c * gr[1] + h * gr[2] + o * gr[3] + pc * gr[4] + b * gr[5] + lr * gr[6] + pr * gr[7] + vs * gr[8]
-            val revIn = k * rv[0] + c * rv[1] + h * rv[2] + o * rv[3] + pc * rv[4] + b * rv[5] + l * rv[6] + pm * rv[7] + vs * rv[8]
-            val delIn = k * dl[0] + c * dl[1] + h * dl[2] + o * dl[3] + pc * dl[4] + b * dl[5] + l * dl[6] + pm * dl[7] + vs * dl[8]
+            // Ab hier laufen alle Spuren als Stereo-Paar durch dieselbe Kette:
+            // Plugins -> Automations-Filter -> EQ -> Verzerrung -> Lautstärke/Panorama und Effekt-Anteile
+            xl[0] = k; xr[0] = k; xl[1] = c; xr[1] = c; xl[2] = h; xr[2] = h; xl[3] = o; xr[3] = o
+            xl[4] = pc; xr[4] = pc; xl[5] = b; xr[5] = b; xl[6] = ll; xr[6] = lr; xl[7] = pl; xr[7] = pr
+            xl[8] = vs; xr[8] = vs
+            val stepFrac = if (running && stepLen > 0.0) (1.0 - samplesToNext / stepLen).coerceIn(0.0, 1.0) else 0.0
+            var left = 0.0
+            var right = 0.0
+            var revIn = 0.0
+            var delIn = 0.0
+            for (t in 0 until Tracks.COUNT) {
+                var a = xl[t]
+                var z = xr[t]
+                if (plugOn[t]) { val f = plugFx[t]; f.process(a, z, stepFrac); a = f.outL; z = f.outR }
+                if (filtOn[t]) { a = trackF[t].lp(a); z = trackF[t + Tracks.COUNT].lp(z) }
+                if (eqOn[t]) { a = eq(t, t, a); z = eq(t, t + Tracks.COUNT, z) }
+                if (dsOn[t]) { a = sat(a * dsIn[t]) * dsOut[t]; z = sat(z * dsIn[t]) * dsOut[t] }
+                left += a * gl[t]
+                right += z * gr[t]
+                val mono = (a + z) * 0.5
+                revIn += mono * rv[t]
+                delIn += mono * dl[t]
+            }
 
             // One-Shots: gehen direkt in die Summe und anteilig in den Hall
             var shotMix = 0.0
@@ -662,6 +654,7 @@ class Engine(val sr: Int = 44100) {
         val fx = sec?.fx ?: 0
         val roll = fillBar && (fx == 0 || fx == 2)
         val silence = fillBar && fx == 4 && st >= 12
+        val phraseFill = sec != null && p.phraseFills && !fillBar && sec.bars > 8 && barInSec % 8 == 7 && p.style != Style.AMBIENT
         if (sec != null && st == 0 && barInSec == 0 && sec.shot > 0) shot(p, sec.shot)
         if (st == 0 && impactPending) { impactPending = false; boomEnv = 1.0; boomPh = 0.0; crashEnv = 1.0 }
         if (fillBar && st == 15) impactPending = true
@@ -674,6 +667,12 @@ class Engine(val sr: Int = 44100) {
         // Drums
         for (t in 0 until Tracks.DRUMS) {
             var v = if (mask shr t and 1 == 1 && !silence) p.pats[trkPat[t]].drums[t][st] else 0
+            if (phraseFill && st >= 12) {
+                // kleiner Übergang am Ende jeder 8-Takt-Phrase: Hi-Hat-Wirbel, Open Hat setzt aus
+                if (t == Tracks.HAT && mask and 4 != 0) v = Math.max(v, if (st == 15) 2 else 1)
+                if (t == Tracks.OPEN_HAT) v = 0
+                if (t == Tracks.CLAP && st == 15 && mask and 2 != 0) v = Math.max(v, 1)
+            }
             if (roll && style != Style.AMBIENT) {
                 if (t == Tracks.KICK && st >= 12) v = 0
                 if (t == Tracks.CLAP && (st == 8 || st == 10 || st >= 12)) v = if (st >= 12) 2 else 1

@@ -138,8 +138,16 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
                     }
                     Box(Modifier.height(56.dp))
                     for (t in 0 until Tracks.COUNT) {
-                        Box(Modifier.height(28.dp).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                            Text(Tracks.SHORT[t], color = TrackColors[t], fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        // Tipp auf den Spurnamen: ganze Zeile auf einmal füllen oder leeren
+                        var rowMenu by remember { mutableStateOf(false) }
+                        Box(Modifier.height(28.dp).fillMaxWidth().clickable { rowMenu = true }, contentAlignment = Alignment.CenterStart) {
+                            Text(Tracks.SHORT[t] + " ▾", color = TrackColors[t], fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            DropdownMenu(expanded = rowMenu, onDismissRequest = { rowMenu = false }) {
+                                DropdownMenuItem(text = { Text("In allen Abschnitten leeren") }, onClick = { rowMenu = false; vm.fillRow(t, -1) })
+                                for (k in 0 until Project.PATTERNS) {
+                                    DropdownMenuItem(text = { Text("Überall Baustein ${Project.PAT_NAMES[k]}") }, onClick = { rowMenu = false; vm.fillRow(t, k) })
+                                }
+                            }
                         }
                     }
                 }
@@ -201,6 +209,12 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
             }
             }
             Label("Jede Zeile ist eine Spur, jede Spalte ein Abschnitt. So spielt z. B. der Bass schon Baustein B, während die Drums bei A bleiben. Bausteine lassen sich aus der Leiste direkt auf eine Zelle ziehen; die Zielzelle wird beim Ziehen weiß umrandet. „Leer“ auf eine Zelle gezogen entfernt den Baustein. Loop-Leiste oben: Abschnitte antippen, um einen Bereich zu markieren, der wiederholt wird; Tipp in den Bereich löscht ihn.")
+            Label("Den ganzen Song flüssiger machen")
+            PillRow {
+                Pill("Song glätten", selected = true) { vm.smoothSong() }
+                Pill("Phrasen-Fills alle 8 Takte", selected = p.phraseFills) { vm.edit { p.phraseFills = !p.phraseFills } }
+            }
+            Label("„Song glätten“ setzt Übergänge vor Höhepunkten, Filterfahrten in Aufbau und Outro, einen Crash auf jeden Einsatz und schaltet Überblenden ein. Phrasen-Fills spielen am Ende jeder 8-Takt-Phrase einen kleinen Hi-Hat-Wirbel, damit lange Abschnitte nicht stehen bleiben.")
             Label("Übergänge: Spuren blenden zwischen den Abschnitten ineinander")
             PillRow {
                 Pill("Hart", selected = p.blendBars == 0) { vm.edit { p.blendBars = 0 } }
@@ -221,6 +235,8 @@ fun SongTab(vm: MainViewModel, onNext: () -> Unit) {
                 Pill("◀", enabled = sel > 0) { vm.moveSection(-1) }
                 Pill("▶", enabled = sel < secs.size - 1) { vm.moveSection(1) }
                 Pill("Duplizieren", enabled = secs.isNotEmpty()) { vm.duplicateSection() }
+                Pill("Teilen", enabled = secs.isNotEmpty()) { vm.splitSection() }
+                Pill("Variation", enabled = secs.isNotEmpty()) { vm.varySection() }
                 Pill("Löschen", enabled = secs.isNotEmpty()) { vm.deleteSection() }
             }
         }

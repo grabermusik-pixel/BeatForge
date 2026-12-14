@@ -103,7 +103,7 @@ object Generator {
         for (i in 0 until Tracks.COUNT) {
             p.mute[i] = false; p.solo[i] = false; p.vol[i] = 0.8f; p.pan[i] = 0f; p.rev[i] = 0f; p.del[i] = 0f
         }
-        p.tone.fill(0f); p.dist.fill(0f); p.side.fill(0f)
+        p.tone.fill(0f); p.dist.fill(0f); p.side.fill(0f); for (t in p.plug.indices) p.plug[t].fill(0f)
         val duck = p.style.duck.toFloat()
         p.side[Tracks.BASS] = duck; p.side[Tracks.PAD] = duck; p.side[Tracks.LEAD] = duck * 0.5f
         p.sidechainOn = true

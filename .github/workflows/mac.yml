@@ -3,6 +3,9 @@ name: Mac-App bauen (DMG)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   mac:
     runs-on: ubuntu-latest
@@ -37,9 +40,28 @@ jobs:
             curl -sSL -o work/jre.tgz "https://api.adoptium.net/v3/binary/latest/17/ga/mac/$ARCH/jre/hotspot/normal/eclipse"
             tar xzf work/jre.tgz -C work/jre
             JRE=$(ls -d work/jre/*/Contents | head -1)
+            # Schlanke Laufzeit: nur die Java-Teile, die das Programm braucht (spart rund 100 MB).
+            # Klappt das nicht, wird die vollständige Laufzeit genommen.
+            curl -sSL -o work/jdk.tgz "https://api.adoptium.net/v3/binary/latest/17/ga/mac/$ARCH/jdk/hotspot/normal/eclipse" || true
+            mkdir -p work/jdk && tar xzf work/jdk.tgz -C work/jdk || true
+            JMODS=$(ls -d work/jdk/*/Contents/Home/jmods 2>/dev/null | head -1)
+            SLIM=no
+            if [ -n "$JMODS" ] && "$JAVA_HOME/bin/jlink" --module-path "$JMODS" \
+                 --add-modules java.base,java.desktop,java.logging,java.management,java.naming,java.prefs,java.instrument,java.xml,java.datatransfer,jdk.unsupported \
+                 --strip-debug --no-man-pages --no-header-files --compress=2 --output work/slim; then
+              SLIM=yes
+            fi
+            echo "Schlanke Laufzeit: $SLIM"
             APP=work/root/BeatForge.app
             mkdir -p $APP/Contents/MacOS $APP/Contents/Resources $APP/Contents/runtime
-            cp -a "$JRE" $APP/Contents/runtime/Contents
+            if [ $SLIM = yes ]; then
+              mkdir -p $APP/Contents/runtime/Contents
+              cp -a work/slim $APP/Contents/runtime/Contents/Home
+            else
+              cp -a "$JRE" $APP/Contents/runtime/Contents
+            fi
+            chmod +x $APP/Contents/runtime/Contents/Home/bin/* || true
+            du -sm $APP
             cp "$JAR" $APP/Contents/Resources/app.jar
             cat > $APP/Contents/MacOS/BeatForge <<'SH'
           #!/bin/sh
@@ -72,7 +94,7 @@ jobs:
             # ZIP: sicherer Weg (Rechte und Verknüpfungen bleiben erhalten)
             (cd work/root && zip -q -y -r ../../out/BeatForge-Mac-$NAME.zip BeatForge.app)
             # DMG: echtes Mac-Dateisystem, wenn der Build-Rechner es unterstützt
-            SIZE=$(( $(du -sm work/root | cut -f1) + 40 ))
+            SIZE=$(( $(du -sm work/root | cut -f1) + 12 ))
             if sudo modprobe hfsplus 2>/dev/null; then
               dd if=/dev/zero of=out/BeatForge-Mac-$NAME.dmg bs=1M count=$SIZE status=none
               mkfs.hfsplus -v BeatForge out/BeatForge-Mac-$NAME.dmg >/dev/null
@@ -99,3 +121,21 @@ jobs:
         with:
           name: BeatForge-Mac-Intel
           path: out/*Intel*
+      - name: Fertige Dateien im Zweig "builds-mac" ablegen
+        run: |
+          set -e
+          mkdir pub && cd pub
+          for f in ../out/*.dmg; do
+            [ -f "$f" ] || continue
+            split -b 45m -d "$f" "$(basename "$f").part"
+          done
+          cp ../out/*AppleSilicon*.zip . 2>/dev/null || true
+          for f in *.zip; do [ -f "$f" ] && [ $(stat -c %s "$f") -gt 95000000 ] && { split -b 45m -d "$f" "$f.part"; rm "$f"; }; done || true
+          sha256sum ../out/* | sed 's# ../out/# #' > SHA256.txt
+          cat SHA256.txt; ls -la
+          git init -q -b builds-mac
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -q -m "Mac-Build ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" builds-mac

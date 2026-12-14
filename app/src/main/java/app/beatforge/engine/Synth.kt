@@ -333,7 +333,13 @@ internal object Presets {
         Preset("FM-Growl", wave = 3, sub = 0.3, attack = 0.005, sustain = 0.8, decay = 0.3, release = 0.06, fBase = 1600.0, res = 0.3, ladder = true, drive = 2.0, fmRatio = 0.5, fmIndex = 4.5, fmDecay = 0.4, post = 2.0, gateSteps = 0.9, level = 0.45),
         Preset("Zap-Bass", wave = 2, attack = 0.001, sustain = 0.4, decay = 0.1, release = 0.05, fBase = 2500.0, res = 0.1, pitchAmt = 36.0, pitchDecay = 0.018, post = 1.8, gateSteps = 0.6, level = 0.5),
         Preset("Acid verzerrt", wave = 1, attack = 0.002, sustain = 0.5, decay = 0.12, release = 0.04, fBase = 200.0, fAmt = 3000.0, fDecay = 0.1, res = 0.85, ladder = true, drive = 2.5, post = 3.5, gateSteps = 0.6, level = 0.36),
-        Preset("Dub-Sub", wave = 2, sub = 0.5, attack = 0.01, sustain = 1.0, decay = 1.0, release = 0.2, fBase = 500.0, res = 0.1, post = 1.6, gateSteps = 1.8, level = 0.4)
+        Preset("Dub-Sub", wave = 2, sub = 0.5, attack = 0.01, sustain = 1.0, decay = 1.0, release = 0.2, fBase = 500.0, res = 0.1, post = 1.6, gateSteps = 1.8, level = 0.4),
+        Preset("Wobble-Bass", wave = 7, morph = 0.6, sub = 0.5, o2Wave = 1, o2Semi = 12.0, o2Level = 0.3, sustain = 0.9, decay = 0.3, release = 0.06, fBase = 350.0, res = 0.45, ladder = true, drive = 2.2, post = 2.0, l1Target = 1, l1Amt = 0.7, l1Rate = 4.2, gateSteps = 3.5, level = 0.5),
+        Preset("Neuro-Bass", wave = 3, sub = 0.4, o2Wave = 0, o2Semi = 0.0, o2Fine = 12.0, o2Level = 0.5, sustain = 0.85, decay = 0.3, release = 0.05, fBase = 900.0, res = 0.5, fType = 1, fmRatio = 1.0, fmIndex = 3.5, fmDecay = 0.6, post = 3.0, l1Target = 1, l1Amt = 0.5, l1Rate = 6.0, l1Shape = 1, gateSteps = 0.9, level = 0.45),
+        Preset("Oktav-Bass", wave = 0, sub = 0.4, o2Wave = 1, o2Semi = 12.0, o2Level = 0.45, sustain = 0.6, decay = 0.14, release = 0.05, fBase = 260.0, fAmt = 1700.0, fDecay = 0.12, res = 0.3, ladder = true, drive = 1.6, gateSteps = 0.6, level = 0.7),
+        Preset("Gleit-Bass", wave = 0, sub = 0.5, sustain = 0.8, decay = 0.2, release = 0.08, fBase = 300.0, fAmt = 900.0, fDecay = 0.2, res = 0.35, ladder = true, drive = 1.8, pitchAmt = -5.0, pitchDecay = 0.06, gateSteps = 0.9, level = 0.75),
+        Preset("Stakkato-Bass", wave = 1, sub = 0.3, sustain = 0.0, decay = 0.09, release = 0.03, fBase = 500.0, fAmt = 1400.0, fDecay = 0.06, res = 0.25, ladder = true, drive = 1.5, gateSteps = 0.35, level = 0.7),
+        Preset("Warmer Analog-Bass", wave = 7, morph = 0.4, unison = 2, detune = 0.005, sub = 0.5, sustain = 0.85, decay = 0.25, release = 0.1, fBase = 380.0, fAmt = 600.0, fDecay = 0.25, res = 0.25, ladder = true, drive = 1.4, gateSteps = 0.9, level = 0.75)
     )
     val LEAD = arrayOf(
         Preset("Pluck", wave = 0, unison = 3, detune = 0.006, width = 0.6, attack = 0.002, sustain = 0.2, decay = 0.13, release = 0.18, fBase = 600.0, fAmt = 4200.0, fDecay = 0.11, res = 0.3, ladder = true, drive = 1.3, gateSteps = 0.6, level = 0.55),
@@ -371,7 +377,15 @@ internal object Presets {
         Preset("Blip", wave = 1, attack = 0.001, sustain = 0.0, decay = 0.05, release = 0.03, fBase = 6000.0, res = 0.1, pitchAmt = 12.0, pitchDecay = 0.01, gateSteps = 0.3, level = 0.3),
         Preset("FM-Pluck", wave = 3, attack = 0.001, sustain = 0.0, decay = 0.3, release = 0.2, fBase = 9000.0, res = 0.05, fmRatio = 2.0, fmIndex = 3.0, fmDecay = 0.07, gateSteps = 0.8, level = 0.36),
         Preset("Dunkles Arp", wave = 0, attack = 0.002, sustain = 0.1, decay = 0.14, release = 0.2, fBase = 300.0, fAmt = 1500.0, fDecay = 0.12, res = 0.5, ladder = true, drive = 1.8, gateSteps = 0.6, level = 0.7),
-        Preset("Sync-Lead", wave = 3, attack = 0.003, sustain = 0.8, decay = 0.3, release = 0.1, fBase = 6000.0, res = 0.2, fmRatio = 1.0, fmIndex = 5.0, fmDecay = 0.25, post = 1.8, gateSteps = 0.8, level = 0.24)
+        Preset("Sync-Lead", wave = 3, attack = 0.003, sustain = 0.8, decay = 0.3, release = 0.1, fBase = 6000.0, res = 0.2, fmRatio = 1.0, fmIndex = 5.0, fmDecay = 0.25, post = 1.8, gateSteps = 0.8, level = 0.24),
+        Preset("Vibrato-Lead", wave = 0, unison = 2, detune = 0.004, width = 0.4, o2Wave = 2, o2Semi = 12.0, o2Level = 0.25, attack = 0.02, sustain = 0.85, decay = 0.3, release = 0.2, fBase = 2200.0, res = 0.2, l1Target = 2, l1Amt = 0.4, l1Rate = 5.5, gateSteps = 0.9, level = 0.3),
+        Preset("PWM-Lead", wave = 7, morph = 0.8, unison = 3, detune = 0.006, width = 0.7, attack = 0.005, sustain = 0.8, decay = 0.3, release = 0.15, fBase = 2600.0, res = 0.2, l1Target = 4, l1Amt = 0.5, l1Rate = 0.7, gateSteps = 0.9, level = 0.3),
+        Preset("Quint-Lead", wave = 0, unison = 3, detune = 0.007, width = 0.7, o2Wave = 0, o2Semi = 7.0, o2Level = 0.5, attack = 0.004, sustain = 0.6, decay = 0.2, release = 0.2, fBase = 1400.0, fAmt = 3000.0, fDecay = 0.2, res = 0.2, gateSteps = 0.8, level = 0.3),
+        Preset("Pfeifen", wave = 2, attack = 0.05, sustain = 0.9, decay = 0.4, release = 0.15, fBase = 6000.0, res = 0.05, noise = 0.03, l1Target = 2, l1Amt = 0.3, l1Rate = 5.0, gateSteps = 0.95, level = 0.36),
+        Preset("Wah-Lead", wave = 0, attack = 0.004, sustain = 0.8, decay = 0.3, release = 0.1, fBase = 900.0, res = 0.6, fType = 1, mTarget = 1, mAmt = 0.7, mAttack = 0.03, mDecay = 0.25, gateSteps = 0.8, level = 0.7),
+        Preset("Glas-Pluck", wave = 3, o2Wave = 2, o2Semi = 12.0, o2Level = 0.2, attack = 0.001, sustain = 0.0, decay = 0.5, release = 0.4, fBase = 9000.0, res = 0.05, fmRatio = 5.0, fmIndex = 1.4, fmDecay = 0.08, gateSteps = 1.2, level = 0.36),
+        Preset("Stutter-Lead", wave = 0, unison = 3, detune = 0.008, width = 0.8, sustain = 0.9, decay = 0.3, release = 0.1, fBase = 2500.0, res = 0.2, l1Target = 3, l1Amt = 1.0, l1Rate = 12.0, l1Shape = 3, gateSteps = 0.95, level = 0.36),
+        Preset("Weltraum-Glocke", wave = 3, attack = 0.002, sustain = 0.0, decay = 2.0, release = 2.0, fBase = 9000.0, res = 0.05, fmRatio = 2.4, fmIndex = 2.0, fmDecay = 0.9, l1Target = 5, l1Amt = 0.6, l1Rate = 0.8, gateSteps = 3.0, level = 0.28)
     )
     val PAD = arrayOf(
         Preset("Warm", wave = 0, unison = 4, detune = 0.008, width = 0.9, attack = 0.05, sustain = 0.8, decay = 0.5, release = 0.35, fBase = 800.0, fAmt = 1100.0, fDecay = 0.4, res = 0.15, gateSteps = 16.0, level = 0.13),
@@ -397,7 +411,14 @@ internal object Presets {
         Preset("Dunkle Drone", wave = 0, unison = 3, detune = 0.004, width = 0.7, attack = 1.5, sustain = 1.0, decay = 1.0, release = 2.5, fBase = 260.0, res = 0.5, ladder = true, drive = 2.0, gateSteps = 16.0, level = 0.3),
         Preset("Rauschfläche", wave = 6, attack = 1.0, sustain = 1.0, decay = 1.0, release = 2.0, fBase = 900.0, res = 0.85, gateSteps = 16.0, level = 0.07),
         Preset("Metallfläche", wave = 3, attack = 0.6, sustain = 0.9, decay = 2.0, release = 2.0, fBase = 7000.0, res = 0.05, fmRatio = 3.53, fmIndex = 1.6, fmDecay = 3.0, gateSteps = 16.0, level = 0.09),
-        Preset("Akkord-Stab kurz", wave = 1, unison = 3, detune = 0.005, width = 0.8, attack = 0.002, sustain = 0.0, decay = 0.14, release = 0.12, fBase = 500.0, fAmt = 2600.0, fDecay = 0.09, res = 0.3, gateSteps = 1.0, level = 0.26)
+        Preset("Akkord-Stab kurz", wave = 1, unison = 3, detune = 0.005, width = 0.8, attack = 0.002, sustain = 0.0, decay = 0.14, release = 0.12, fBase = 500.0, fAmt = 2600.0, fDecay = 0.09, res = 0.3, gateSteps = 1.0, level = 0.26),
+        Preset("Wandernde Fläche", wave = 7, morph = 0.3, unison = 5, detune = 0.009, width = 1.0, o2Wave = 3, o2Semi = 12.0, o2Level = 0.3, noise = 0.03, attack = 0.8, sustain = 1.0, decay = 1.0, release = 2.0, fBase = 1000.0, res = 0.25, l1Target = 4, l1Amt = 0.6, l1Rate = 0.12, l2Target = 1, l2Amt = 0.35, l2Rate = 0.07, l2Shape = 1, gateSteps = 16.0, level = 0.11),
+        Preset("Analog-Chor-Fläche", wave = 0, unison = 5, detune = 0.012, width = 1.0, o2Wave = 1, o2Semi = -12.0, o2Level = 0.3, attack = 0.25, sustain = 1.0, decay = 1.0, release = 0.9, fBase = 1300.0, res = 0.15, l1Target = 1, l1Amt = 0.15, l1Rate = 0.3, gateSteps = 16.0, level = 0.11),
+        Preset("Trance-Gate", wave = 0, unison = 5, detune = 0.01, width = 1.0, sustain = 1.0, decay = 1.0, release = 0.3, fBase = 2500.0, res = 0.15, l1Target = 3, l1Amt = 1.0, l1Rate = 8.0, l1Shape = 3, l2Target = 5, l2Amt = 0.6, l2Rate = 0.5, gateSteps = 16.0, level = 0.14),
+        Preset("Atem-Fläche", wave = 6, o2Wave = 2, o2Level = 0.5, attack = 0.9, sustain = 1.0, decay = 1.0, release = 2.0, fBase = 1400.0, res = 0.7, fType = 1, l1Target = 1, l1Amt = 0.3, l1Rate = 0.1, gateSteps = 16.0, level = 0.16),
+        Preset("Filter-Schwung", wave = 0, unison = 4, detune = 0.008, width = 0.9, attack = 0.05, sustain = 1.0, decay = 1.0, release = 0.6, fBase = 500.0, res = 0.45, mTarget = 1, mAmt = 0.8, mAttack = 1.2, mDecay = 2.0, gateSteps = 16.0, level = 0.14),
+        Preset("Quint-Fläche", wave = 0, unison = 4, detune = 0.008, width = 1.0, o2Wave = 0, o2Semi = 7.0, o2Level = 0.5, attack = 0.4, sustain = 1.0, decay = 1.0, release = 1.2, fBase = 1500.0, res = 0.15, gateSteps = 16.0, level = 0.1),
+        Preset("E-Orgel mit Leslie", wave = 1, unison = 2, detune = 0.003, width = 0.6, o2Wave = 2, o2Semi = 12.0, o2Level = 0.4, o3Wave = 2, o3Semi = 19.0, o3Level = 0.2, attack = 0.01, sustain = 0.9, decay = 0.3, release = 0.15, fBase = 2200.0, res = 0.1, l1Target = 5, l1Amt = 0.5, l1Rate = 5.5, l2Target = 3, l2Amt = 0.25, l2Rate = 5.5, gateSteps = 16.0, level = 0.08)
     )
 
     fun bass(i: Int) = BASS[i.coerceIn(0, BASS.size - 1)]
@@ -793,6 +814,133 @@ internal class Chorus(private val sr: Double) {
         outL = l * 0.75 + tap(bl, base + depth * m1) * 0.55
         outR = r * 0.75 + tap(br, base + depth * m2) * 0.55
         w = (w + 1) and (n - 1)
+    }
+}
+
+/**
+ * Plugin-Kette einer Spur (Stereo): Low-Cut, Kompressor, Chorus, Phaser, Bitcrusher, Gate,
+ * Stereo-Breite, Tremolo. Jedes Plugin hat eine Stärke 0..1 und ist bei 0 ausgeschaltet.
+ */
+internal class TrackFx(private val sr: Double) {
+    var outL = 0.0
+    var outR = 0.0
+    private var lowCut = 0.0; private var comp = 0.0; private var chorus = 0.0; private var phaser = 0.0
+    private var crush = 0.0; private var gate = 0.0; private var width = 0.0; private var trem = 0.0
+    // Low-Cut (zwei Stufen je Kanal)
+    private var hpA = 0.0
+    private val hp = DoubleArray(4)
+    // Kompressor
+    private var env = 0.0
+    private val attack = 1.0 - decayMul(0.005, sr)
+    private val release = 1.0 - decayMul(0.12, sr)
+    // Chorus / Breite
+    private val n = 4096
+    private val bl = DoubleArray(n)
+    private val br = DoubleArray(n)
+    private var w = 0
+    private var lfo = 0.0
+    // Phaser
+    private val ap = DoubleArray(8)
+    private var phLfo = 0.0
+    private var fbL = 0.0
+    private var fbR = 0.0
+    // Bitcrusher
+    private var holdL = 0.0
+    private var holdR = 0.0
+    private var holdCnt = 0
+    // Gate / Tremolo
+    private var gateG = 1.0
+    private var trLfo = 0.0
+
+    fun setup(v: FloatArray) {
+        lowCut = v[0].toDouble(); comp = v[1].toDouble(); chorus = v[2].toDouble(); phaser = v[3].toDouble()
+        crush = v[4].toDouble(); gate = v[5].toDouble(); width = v[6].toDouble(); trem = v[7].toDouble()
+        if (lowCut > 0.0) hpA = 1.0 - exp(-TWO_PI * (30.0 * Math.pow(2.0, lowCut * 5.0)) / sr)     // 30 Hz .. 960 Hz
+    }
+
+    private fun tap(buf: DoubleArray, delay: Double): Double {
+        var pos = w - delay
+        if (pos < 0) pos += n
+        val i = pos.toInt()
+        val fr = pos - i
+        val a = buf[i and (n - 1)]
+        return a + (buf[(i + 1) and (n - 1)] - a) * fr
+    }
+
+    /** stepFrac = Position innerhalb der laufenden Sechzehntel (0..1), für das Gate. */
+    fun process(inL: Double, inR: Double, stepFrac: Double) {
+        var l = inL
+        var r = inR
+        if (lowCut > 0.0) {
+            hp[0] += hpA * (l - hp[0]); l -= hp[0]
+            hp[1] += hpA * (l - hp[1]); l -= hp[1]
+            hp[2] += hpA * (r - hp[2]); r -= hp[2]
+            hp[3] += hpA * (r - hp[3]); r -= hp[3]
+        }
+        if (crush > 0.0) {
+            // weniger Abtastpunkte und weniger Stufen
+            if (--holdCnt <= 0) {
+                holdCnt = 1 + (crush * 24.0).toInt()
+                val q = Math.pow(2.0, 14.0 - crush * 11.0)
+                holdL = Math.round(l * q) / q
+                holdR = Math.round(r * q) / q
+            }
+            l = holdL; r = holdR
+        }
+        if (comp > 0.0) {
+            val pk = Math.max(Math.abs(l), Math.abs(r))
+            env += (pk - env) * (if (pk > env) attack else release)
+            val thr = 0.25 - comp * 0.17
+            var g = 1.0 + comp * 1.4
+            if (env > thr) g *= (thr + (env - thr) / (1.0 + comp * 7.0)) / env
+            l *= g; r *= g
+        }
+        if (phaser > 0.0) {
+            phLfo += 0.35 / sr
+            if (phLfo >= 1.0) phLfo -= 1.0
+            val a = 0.5 + 0.38 * sin(TWO_PI * phLfo)
+            var x = l + fbL * 0.35 * phaser
+            for (k in 0 until 4) { val y = -a * x + ap[k]; ap[k] = x + a * y; x = y }
+            fbL = x
+            l += x * phaser * 0.8
+            x = r + fbR * 0.35 * phaser
+            for (k in 4 until 8) { val y = -a * x + ap[k]; ap[k] = x + a * y; x = y }
+            fbR = x
+            r += x * phaser * 0.8
+            val pg = 1.0 / (1.0 + phaser * 0.55)      // Pegel ausgleichen
+            l *= pg; r *= pg
+        }
+        if (chorus > 0.0 || width > 0.0) {
+            bl[w] = l; br[w] = r
+            if (chorus > 0.0) {
+                lfo += 0.6 / sr
+                if (lfo >= 1.0) lfo -= 1.0
+                val base = 0.013 * sr
+                val depth = 0.004 * sr
+                val cl = tap(bl, base + depth * sin(TWO_PI * lfo))
+                val cr = tap(br, base + depth * sin(TWO_PI * lfo + 1.6))
+                l = l * (1.0 - chorus * 0.25) + cl * chorus * 0.7
+                r = r * (1.0 - chorus * 0.25) + cr * chorus * 0.7
+            }
+            if (width > 0.0) {
+                // Seitenanteil aus einer kurzen Verzögerung: wirkt breit, bleibt in Mono vollständig
+                val side = (tap(bl, 0.011 * sr) + tap(br, 0.011 * sr)) * 0.5 * width * 0.7
+                l += side; r -= side
+            }
+            w = (w + 1) and (n - 1)
+        }
+        if (gate > 0.0) {
+            val target = if (stepFrac < 0.5) 1.0 else 1.0 - gate
+            gateG += (target - gateG) * 0.01
+            l *= gateG; r *= gateG
+        }
+        if (trem > 0.0) {
+            trLfo += 5.0 / sr
+            if (trLfo >= 1.0) trLfo -= 1.0
+            val g = 1.0 - trem * (0.5 - 0.5 * sin(TWO_PI * trLfo))
+            l *= g; r *= g
+        }
+        outL = l; outR = r
     }
 }
 

@@ -433,6 +433,72 @@ class MainViewModel(private val platform: Platform) {
         }
     }
 
+    /** Abschnitt in zwei gleich lange Hälften teilen (um z. B. nur die zweite Hälfte zu verändern). */
+    fun splitSection() {
+        val list = project.sections.toMutableList()
+        val s = list.getOrNull(selectedSection) ?: return
+        if (s.bars < 2) { message = "Der Abschnitt ist zu kurz zum Teilen."; return }
+        edit {
+            val half = s.bars / 2
+            val second = s.copy().also { it.bars = s.bars - half; it.shot = 0 }
+            s.bars = half
+            s.fill = false                      // der Übergang gehört ans Ende der zweiten Hälfte
+            list.add(selectedSection + 1, second)
+            project.sections = list
+        }
+    }
+
+    /**
+     * Variation für den gewählten Abschnitt: kopiert seinen Baustein in einen freien Platz,
+     * erfindet dort Melodie und Percussion neu und lässt den Abschnitt diese Spuren spielen.
+     */
+    fun varySection() {
+        val s = project.sections.getOrNull(selectedSection) ?: return
+        val free = (0 until Project.PATTERNS).firstOrNull { k ->
+            project.sections.none { it.uses(k) } && (0 until Tracks.VOCAL).none { t -> project.pats[k].hasContent(t) }
+        } ?: (0 until Project.PATTERNS).firstOrNull { k -> project.sections.none { it.uses(k) } }
+        if (free == null) { message = "Kein freier Baustein mehr – leere erst einen der Bausteine A–H."; return }
+        edit {
+            val src = s.pat
+            project.pats[free].copyFrom(project.pats[src])
+            for (t in intArrayOf(Tracks.LEAD, Tracks.PERC, Tracks.HAT)) {
+                Generator.regenTrack(project, project.pats[free], t, Random.Default)
+                if (s.tp[t] >= 0) s.tp[t] = free
+            }
+        }
+        message = "Variation liegt in Baustein ${Project.PAT_NAMES[free]} (Melodie, Hi-Hat, Percussion neu)."
+    }
+
+    /**
+     * Song glätten: setzt Übergänge, Filterfahrten und One-Shots an die üblichen Stellen,
+     * schaltet Überblenden und Phrasen-Fills ein.
+     */
+    fun smoothSong() {
+        val secs = project.sections
+        if (secs.size < 2) { message = "Dafür braucht der Song mindestens zwei Abschnitte."; return }
+        edit {
+            for (i in secs.indices) {
+                val cur = secs[i]
+                val next = secs.getOrNull(i + 1)
+                val peakNext = next != null && (next.type == Section.DROP || next.type == Section.CHORUS)
+                if (peakNext) {
+                    cur.fill = true
+                    cur.fx = if (cur.type == Section.BREAK) 3 else 0      // Break: Ton-Riser, sonst Riser + Wirbel
+                    if (cur.type == Section.BUILD) cur.sweep = 1
+                    next!!.shot = 2                                         // Crash auf den Einsatz
+                }
+                if (next != null && next.type == Section.BREAK && (cur.type == Section.DROP || cur.type == Section.CHORUS)) next.shot = 3
+                if (cur.type == Section.OUTRO && i == secs.size - 1) cur.sweep = 2
+            }
+            if (project.blendBars < 2) project.blendBars = 2
+            project.phraseFills = true
+        }
+        message = "Übergänge, Filterfahrten und One-Shots gesetzt. ↶ nimmt es zurück."
+    }
+
+    /** Eine Spur in allen Abschnitten auf denselben Baustein setzen (oder überall leeren). */
+    fun fillRow(track: Int, pattern: Int) = edit { for (s in project.sections) s.tp[track] = pattern }
+
     fun moveSection(dir: Int) = edit {
         val list = project.sections.toMutableList()
         val j = selectedSection + dir

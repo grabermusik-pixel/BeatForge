@@ -179,6 +179,25 @@ fun TrackControls(vm: MainViewModel, t: Int, v: Int) {
         val i = t - Tracks.BASS
         ParamSlider(vm, "Filter", p.tone[i], -1f..1f, if (p.tone[i] < -0.05f) "dunkel" else if (p.tone[i] > 0.05f) "hell" else "normal") { p.tone[i] = it }
     }
+    // Plugins: antippen schaltet ein, der Regler erscheint nur für eingeschaltete
+    Label("Plugins (antippen zum Ein- und Ausschalten)")
+    val pv = p.plug[t]
+    for (row in Project.PLUGINS.indices.chunked(4)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (k in row) {
+                Pill(Project.PLUGINS[k], Modifier.weight(1f), selected = pv[k] > 0f, color = TrackColors[t]) {
+                    vm.edit { pv[k] = if (pv[k] > 0f) 0f else 0.5f }
+                }
+            }
+            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+    for (k in Project.PLUGINS.indices) {
+        if (pv[k] > 0f) {
+            ParamSlider(vm, Project.PLUGINS[k], pv[k], 0.05f..1f, "${(pv[k] * 100).toInt()} %") { pv[k] = it }
+            Label(Project.PLUGINS[k] + ": " + Project.PLUGIN_HINTS[k])
+        }
+    }
     EqEditor(vm, p.eq[t], 0, t, v) { }
 }
 

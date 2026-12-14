@@ -287,6 +287,10 @@ class Project {
     /** Sidechain je Spur 0 .. 1: wie stark die Kick die Spur wegdrückt ("Pumpen"). */
     val side = FloatArray(Tracks.COUNT)
     @Volatile var sidechainOn: Boolean = true
+    /** Plugins je Spur, Stärke 0 .. 1 (0 = aus); Reihenfolge siehe PLUGINS. */
+    val plug = Array(Tracks.COUNT) { FloatArray(PLUGINS.size) }
+    /** Song: alle 8 Takte ein kleiner Trommel-Übergang, damit lange Abschnitte lebendig bleiben. */
+    @Volatile var phraseFills: Boolean = false
     /** Verzerrung je Spur 0 .. 1. */
     val dist = FloatArray(Tracks.COUNT)
     /** Klangauswahl: Drum-Kit, Bass, Lead, Pad, Percussion-Instrument. */
@@ -317,7 +321,7 @@ class Project {
         sections = o.sections.map { it.copy() }
         o.vol.copyInto(vol); o.pan.copyInto(pan); o.mute.copyInto(mute); o.solo.copyInto(solo)
         o.rev.copyInto(rev); o.del.copyInto(del); o.tone.copyInto(tone)
-        o.sound.copyInto(sound); o.dist.copyInto(dist); o.side.copyInto(side); sidechainOn = o.sidechainOn; for (t in eq.indices) o.eq[t].copyInto(eq[t]); masterComp = o.masterComp
+        o.sound.copyInto(sound); o.dist.copyInto(dist); for (t in plug.indices) o.plug[t].copyInto(plug[t]); phraseFills = o.phraseFills; o.side.copyInto(side); sidechainOn = o.sidechainOn; for (t in eq.indices) o.eq[t].copyInto(eq[t]); masterComp = o.masterComp
         masterVol = o.masterVol; masterFilter = o.masterFilter
         vocPitch = o.vocPitch; vocHarmony = o.vocHarmony; vocRobot = o.vocRobot
         vocPhone = o.vocPhone; vocLatencyMs = o.vocLatencyMs
@@ -350,6 +354,8 @@ class Project {
         append(";del=").append(del.joinToString(","))
         append(";tone=").append(tone.joinToString(","))
         append(";side=").append(side.joinToString(",")).append(";sideon=").append(if (sidechainOn) 1 else 0)
+        for (t in plug.indices) if (plug[t].any { it != 0f }) append(";plug").append(t).append('=').append(plug[t].joinToString(","))
+        append(";pfill=").append(if (phraseFills) 1 else 0)
         append(";dist=").append(dist.joinToString(","))
         append(";sound=").append(sound.joinToString(","))
         for (t in eq.indices) if (eq[t].any { it != 0f }) append(";eq").append(t).append('=').append(eq[t].joinToString(","))
@@ -364,6 +370,17 @@ class Project {
 
     companion object {
         const val PATTERNS = 8
+        val PLUGINS = arrayOf("Low-Cut", "Kompressor", "Chorus", "Phaser", "Bitcrusher", "Gate", "Stereo-Breite", "Tremolo")
+        val PLUGIN_HINTS = arrayOf(
+            "schneidet tiefe Frequenzen weg – macht Platz für Kick und Bass",
+            "gleicht laute und leise Stellen an, die Spur wirkt dichter",
+            "verdoppelt und verstimmt leicht – breiter, schwebender Klang",
+            "wandernde Kerben im Klang – typisch für Flächen und Hi-Hats",
+            "rauer Digital-Klang durch weniger Auflösung",
+            "zerhackt die Spur im Sechzehntel-Takt",
+            "verteilt die Spur weiter im Stereobild",
+            "lässt die Lautstärke gleichmäßig schwanken"
+        )
         const val USER_BASE = 100
         const val EQ_BANDS = 8
         val EQ_FREQS = doubleArrayOf(60.0, 150.0, 400.0, 1000.0, 2400.0, 5000.0, 9000.0, 14000.0)
@@ -437,6 +454,8 @@ class Project {
                 floats("rev", p.rev, 0f, 1f); floats("del", p.del, 0f, 1f)
                 floats("tone", p.tone, -1f, 1f)
                 if (m.containsKey("dist")) floats("dist", p.dist, 0f, 1f)
+                for (t in p.plug.indices) m["plug$t"]?.split(',')?.forEachIndexed { i, x -> if (i < p.plug[t].size) p.plug[t][i] = (x.toFloatOrNull() ?: 0f).coerceIn(0f, 1f) }
+                p.phraseFills = m["pfill"] == "1"
                 if (m.containsKey("side")) { floats("side", p.side, 0f, 1f); p.sidechainOn = m["sideon"] != "0" }
                 m.getValue("sound").split(',').forEachIndexed { i, s -> if (i < p.sound.size) p.sound[i] = s.toInt().coerceIn(0, 999) }
                 p.userInst = Patch.decode(m["inst"])
