@@ -57,7 +57,6 @@ fun scene(tag: String, w: Int, h: Int, den: Float, desktop: Boolean, prefs: Map<
     val barlow = FontFamily(Font("barlow_400.ttf", FontWeight(400)), Font("barlow_500.ttf", FontWeight(500)), Font("barlow_600.ttf", FontWeight(600)), Font("barlow_700.ttf", FontWeight(700)))
     try {
         runDesktopComposeUiTest((w * den).toInt(), (h * den).toInt()) {
-            mainClock.autoAdvance = false
             val vm = Studio(TestPlatform(dir, desktop).also { it.store.putAll(prefs) })
             setContent { CompositionLocalProvider(LocalDensity provides Density(den)) { BeatForgeTheme(barlow) { App(vm, drive = false) } } }
             val ui = Ui(this, vm, tag, den); ui.frames(6); ui.block()
@@ -106,6 +105,8 @@ fun Ui.tour() {
 
 fun main(a: Array<String>) {
     out = File(a[0]).also { it.deleteRecursively(); it.mkdirs() }
+    // Wächter: hängt etwas, zeigen, wo
+    Thread { Thread.sleep(170_000); println("WÄCHTER"); for ((t, st) in Thread.getAllStackTraces()) if (t.name == "main" || t.name.contains("Test") || t.name.contains("AWT")) println(t.name + "\n  " + st.take(45).joinToString("\n  ")); File(out, "ergebnis.txt").writeText(log.toString()); Runtime.getRuntime().halt(1) }.also { it.isDaemon = true }.start()
     scene("handy", 384, 832, 1.75f, false) { tour() }
     scene("fold", 832, 740, 1.3f, false) { tour() }
     scene("mac", 1360, 850, 1.1f, true) { tour() }
