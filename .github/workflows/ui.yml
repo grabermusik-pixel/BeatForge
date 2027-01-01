@@ -9,12 +9,12 @@ permissions:
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17, cache: gradle }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libgl1 libfontconfig1 libx11-6 libxext6 libxrender1 libxi6 libxtst6 >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libgl1 libfontconfig1 libx11-6 libxext6 libxrender1 libxi6 libxtst6 xvfb imagemagick x11-utils >/dev/null
       - name: Bauen und bedienen
         run: |
           chmod +x gradlew
@@ -24,9 +24,15 @@ jobs:
             sleep 30
           done
           grep -E "^e: |FEHLER|ok \[|==|ABBRUCH|ALLES|BUILD|error" log.txt | head -150 || true
+      - name: Echtes Fenster starten
+        run: |
+          Xvfb :9 -screen 0 1400x920x24 & sleep 2
+          (DISPLAY=:9 timeout 45 ./gradlew :shots:fenster --console=plain > fenster.txt 2>&1 || true) &
+          sleep 32; DISPLAY=:9 import -window root shots/build/shots/fenster.png || true
+          DISPLAY=:9 xwininfo -root -tree | grep -i beatforge || true; wait %2 || true; tail -15 fenster.txt
       - name: Ablegen
         if: always()
         run: |
-          mkdir -p "$RUNNER_TEMP/s" && cp log.txt "$RUNNER_TEMP/s/" ; cp shots/build/shots/* "$RUNNER_TEMP/s/" || true
+          mkdir -p "$RUNNER_TEMP/s" && cp log.txt fenster.txt "$RUNNER_TEMP/s/" || true ; cp shots/build/shots/* "$RUNNER_TEMP/s/" || true
           cd "$RUNNER_TEMP/s" && git init -q -b shots && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A && git commit -q -m "Bilder ${GITHUB_SHA::7}" && git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots

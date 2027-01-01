@@ -10,6 +10,7 @@ kotlin {
     jvmToolchain(17)
     sourceSets.named("main") {
         kotlin.srcDir("../shared/kotlin")
+        kotlin.srcDir("../desktop/src/main/kotlin")
         resources.srcDir("../app/src/main/res/font")
     }
 }
@@ -20,6 +21,12 @@ dependencies {
     @OptIn(ExperimentalComposeLibrary::class)
     implementation(compose.uiTest)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
+}
+
+// Das echte Fenster des Mac-Programms (in der Cloud unter Linux) für ein Bild starten
+tasks.register<JavaExec>("fenster") {
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("app.beatforge.desktop.MainKt")
 }
 
 tasks.register<JavaExec>("shots") {

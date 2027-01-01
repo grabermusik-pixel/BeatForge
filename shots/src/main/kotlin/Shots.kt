@@ -106,10 +106,18 @@ fun Ui.tour() {
 fun main(a: Array<String>) {
     out = File(a[0]).also { it.deleteRecursively(); it.mkdirs() }
     // Wächter: hängt etwas, zeigen, wo
-    Thread { Thread.sleep(170_000); println("WÄCHTER"); for ((t, st) in Thread.getAllStackTraces()) if (t.name == "main" || t.name.contains("Test") || t.name.contains("AWT")) println(t.name + "\n  " + st.take(45).joinToString("\n  ")); File(out, "ergebnis.txt").writeText(log.toString()); Runtime.getRuntime().halt(1) }.also { it.isDaemon = true }.start()
+    Thread { Thread.sleep(280_000); println("WÄCHTER"); for ((t, st) in Thread.getAllStackTraces()) if (t.name == "main" || t.name.contains("Test") || t.name.contains("AWT")) println(t.name + "\n  " + st.take(45).joinToString("\n  ")); File(out, "ergebnis.txt").writeText(log.toString()); Runtime.getRuntime().halt(1) }.also { it.isDaemon = true }.start()
     scene("handy", 384, 832, 1.75f, false) { tour() }
     scene("fold", 832, 740, 1.3f, false) { tour() }
     scene("mac", 1360, 850, 1.1f, true) { tour() }
+    val old = object {}.javaClass.getResource("/alt.txt")!!.readText()
+    scene("umzug", 832, 740, 1.3f, false, mapOf("current_v2" to old, "slot:Sommer Mix" to old, "instrument_library" to "Meine Keys|" + app.beatforge.sound.Patch.defaults().joinToString(","))) {
+        shot("01-alter-song"); check("altes Projekt geöffnet (${vm.song.name}, ${vm.song.bars} Takte)", vm.song.bars > 30 && vm.songs().size == 2); check("eigener Klang übernommen", vm.ownSounds.any { it.name == "Meine Keys" })
+        step("altes Projekt spielt") { vm.playSong(0); audio(1.0); check("Pegel da", vm.meterL > 0.01f); vm.stop(); audio(0.1) }
+        step("Zurück-Taste") { vm.sheet = Sheet.Songs; frames(); check("schließt Menü", vm.back() && vm.sheet == null) }
+    }
+    scene("leer", 384, 832, 1.75f, false) { step("leer beginnen") { vm.blankSong(Style.TECHNO); frames(4); shot("01-noten"); vm.open(Area.SONG); frames(3); shot("02-song"); check("Zeitachse leer", vm.song.bars == 0); vm.sheet = Sheet.Name("Song umbenennen", "Test") { vm.song.name = it }; frames(4); shot("03-name") ; click("Schließen") }
+        step("Export") { vm.createSong(Style.HOUSE, 1, 1, false); frames(2); vm.sheet = Sheet.ExportSheet; vm.export(app.beatforge.engine.Export.Target.STREAM, 24, false); Thread.sleep(6000); frames(4); shot("04-export-laeuft"); var n = 0; while (vm.progress != null && n++ < 90) { Thread.sleep(1000); frames(1) }; frames(4); shot("05-export-fertig"); check("Export fertig: ${vm.result?.lufs}", vm.exported != null && vm.result != null) } }
     say(if (failed == 0) "ALLES OK" else "$failed FEHLER")
     File(out, "ergebnis.txt").writeText(log.toString())
     System.exit(0)

@@ -199,7 +199,7 @@ class Studio(private val platform: Platform) {
         if (song.bars == 0) { message = "Die Zeitachse ist noch leer."; return }
         engine.play(from * BAR.toDouble()); playing = true
     }
-    fun stop() { if (recordingVoice) { finishVoice(); return }; engine.stop(); playing = false; clearPreview(); if (keyRecord) keyRecord = false }
+    fun stop() { if (recordingVoice) { finishVoice(); return }; engine.stop(); playing = false; clearPreview(); if (keyRecord) { keyRecord = false; engine.keys.record = false } }
     fun togglePlay() { if (playing) stop() else playSong() }
 
     private fun clearPreview() { previewTrack = -1; previewClip = -1; ownClock = false; engine.solo = null }
@@ -571,6 +571,7 @@ class Studio(private val platform: Platform) {
                 ownSounds = old.map { p -> val st = Strip(); st.rev = p.v[Patch.FX_REV]; st.del = p.v[Patch.FX_DEL]; st.drive = p.v[Patch.FX_DIST]; for (i in 0..7) st.eq[i] = p.v[Patch.FX_EQ + i].coerceIn(-1f, 1f); OwnSound(p.name, Role.LEAD, p.copy(), st) }
                 saveSounds()
             }
+            if (File(dir, "alt0.bf3").exists()) platform.putString(KEY_LAST, "alt0")
             if (n > 0) message = "$n ${if (n == 1) "Projekt" else "Projekte"} aus der alten Version übernommen."
         } catch (e: Exception) { message = "Alte Projekte konnten nicht übernommen werden." }
     }
