@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bausteine auf der Zeitachse mit glühendem Abspielzeiger -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#F2AE3D" android:pathData="M28,31h22v10h-22zM60,31h20v10h-20z" />
+    <path android:fillColor="#3DBDB2" android:pathData="M36,43h26v10h-26z" />
+    <path android:fillColor="#9A86F5" android:pathData="M28,55h18v10h-18zM48,55h32v10h-32z" />
+    <path android:fillColor="#F26B85" android:pathData="M58,67h22v10h-22z" />
+    <path android:fillColor="#111317" android:pathData="M52.2,25h5.6v58h-5.6z" />
+    <path android:fillColor="#FF5B36" android:pathData="M53.6,25h2.8v58h-2.8z" />
+</vector>

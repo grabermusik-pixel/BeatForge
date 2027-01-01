@@ -73,7 +73,7 @@ fun NotesView(vm: Studio) {
 @Composable
 private fun Tools(vm: Studio, t: Track, c: Clip) = Strip(Modifier.background(C.bg).padding(horizontal = 6.dp, vertical = 5.dp)) {
     val col = C.track(t.color); val run = vm.previewTrack == t.id && vm.previewClip == c.id
-    Btn(if (run) "Stopp" else "Baustein", icon = if (run) Ic.STOP else Ic.PLAY, on = true, color = col, desc = "Baustein abspielen") { vm.preview(t.id, c.id) }
+    Btn(if (run) "Stopp" else "Hören", icon = if (run) Ic.STOP else Ic.PLAY, on = true, color = col, desc = "Baustein abspielen") { vm.preview(t.id, c.id) }
     Choice("Baustein", c.name, height = 40.dp) { vm.sheet = Sheet.Pick("Baustein von ${t.name}", t.clips.map { it.name }, t.clips.indexOf(c), 2) { vm.selectClip(t.id, t.clips[it].id) } }
     Choice("Länge", "${c.bars} ${if (c.bars == 1) "Takt" else "Takte"}", height = 40.dp) { val l = listOf(1, 2, 4, 8, 16); vm.sheet = Sheet.Pick("Länge des Bausteins", l.map { "$it ${if (it == 1) "Takt" else "Takte"}" }, l.indexOf(c.bars), 2) { vm.resizeClip(l[it]) } }
     Choice("Raster", GRID_NAMES[ns.grid], height = 40.dp) { vm.sheet = Sheet.Pick("Raster", GRID_NAMES.toList(), ns.grid, 2) { ns.grid = it } }

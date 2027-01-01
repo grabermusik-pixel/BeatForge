@@ -13,7 +13,7 @@ object Export {
     /** Ziel: gewünschte Lautheit und wie weit der Limiter dafür höchstens eingreifen darf. */
     enum class Target(val label: String, val info: String, val lufs: Double, val maxLimitDb: Double) {
         STREAM("Streaming", "Spotify und Co.: −14 LUFS, die Dynamik bleibt erhalten", -14.0, 3.0),
-        LOUD("Laut für DJ-Sets", "Ziel −9 LUFS, dichter Klang neben gekauften Tracks", -9.0, 6.0),
+        LOUD("Laut für DJ-Sets", "so laut wie ohne Pumpen möglich, etwa −11 bis −9 LUFS", -9.0, 6.0),
         RAW("Roh zum Weitermischen", "ohne Limiter, Spitze bei −3 dB", 0.0, 0.0)
     }
     const val MAX_TRUE_PEAK = -1.0

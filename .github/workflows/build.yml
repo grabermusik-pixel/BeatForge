@@ -1,58 +1,37 @@
-name: APK bauen
-
+# Baut die Android-App und das Programm für den Mac. Ergebnis liegt im Zweig "apk".
+name: APK und Mac-Programm bauen
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
-
 permissions:
   contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-          cache: gradle
-      - name: APK bauen
+        with: { distribution: temurin, java-version: 17, cache: gradle }
+      - name: Bauen
         run: |
           chmod +x gradlew
           # Die Bibliotheks-Server drosseln gelegentlich (Fehler 429): dann kurz warten und erneut versuchen
           for i in 1 2 3 4; do
-            if ./gradlew :app:assembleRelease :desktop:compileKotlin --stacktrace; then exit 0; fi
-            echo "Versuch $i fehlgeschlagen, warte 45 Sekunden"
-            sleep 45
+            if ./gradlew :app:assembleRelease :desktop:packageUberJarForCurrentOS --stacktrace; then exit 0; fi
+            echo "Versuch $i fehlgeschlagen, warte 45 Sekunden"; sleep 45
           done
           exit 1
-      - name: APK prüfen (Signatur und Angaben)
+      - name: APK prüfen
         run: |
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          APK=app/build/outputs/apk/release/app-release.apk
-          ls -la $APK
-          $BT/apksigner verify --verbose --print-certs $APK || true
-          $BT/aapt2 dump badging $APK | head -6 || true
-          $BT/aapt2 dump xmltree --file AndroidManifest.xml $APK | grep -i -E "testOnly|debuggable|extractNativeLibs|package=" || true
-          unzip -l $APK | grep -E "lib/|\.so" | head -20 || true
-      - name: APK bereitstellen
-        uses: actions/upload-artifact@v4
-        with:
-          name: BeatForge-APK
-          path: app/build/outputs/apk/release/app-release.apk
-      # Die fertige APK liegt zusätzlich im Zweig "apk" (immer nur die neueste), damit sie
-      # ohne Umweg über die Actions-Seite abgeholt werden kann
-      - name: APK im Zweig "apk" ablegen
+          $BT/apksigner verify --verbose app/build/outputs/apk/release/app-release.apk | head -5
+          $BT/aapt2 dump badging app/build/outputs/apk/release/app-release.apk | head -6
+      - name: Im Zweig "apk" ablegen
         if: github.ref == 'refs/heads/main'
-        working-directory: ${{ github.workspace }}
         run: |
-          mkdir -p "$RUNNER_TEMP/apk" && cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/BeatForge.apk"
-          cd "$RUNNER_TEMP/apk"
-          git init -q -b apk
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add BeatForge.apk
-          git commit -q -m "APK aus ${GITHUB_SHA::7} (Lauf $GITHUB_RUN_NUMBER)"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk
+          D="$RUNNER_TEMP/out"; mkdir -p "$D"; cp app/build/outputs/apk/release/app-release.apk "$D/BeatForge.apk"; cp desktop/build/compose/jars/*.jar "$D/BeatForge.jar"; ls -la "$D"
+          cd "$D"; git init -q -b apk; git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -q -m "APK aus ${GITHUB_SHA::7} (Lauf $GITHUB_RUN_NUMBER)"
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk
