@@ -41,12 +41,12 @@ fun say(s: String) { println(s); log.append(s).append('\n') }
 class Ui(val t: DesktopComposeUiTest, val vm: Studio, val tag: String, val den: Float) {
     private val buf = FloatArray(1024)
     fun frames(n: Int = 3) { repeat(n) { t.mainClock.advanceTimeBy(16); t.waitForIdle() } }
-    fun wait(ms: Long) { t.mainClock.advanceTimeBy(ms); frames(2) }
+    fun pause(ms: Long) { t.mainClock.advanceTimeBy(ms); frames(2) }
     /** Ton rechnen, damit die Zeit weiterläuft. */
     fun audio(sec: Double) { var n = (sec * 44100).toInt(); var k = 0; while (n > 0) { vm.engine.render(buf, 512); n -= 512; if (++k % 3 == 0) frames(1) }; frames(2) }
     fun shot(name: String) { frames(2); ImageIO.write(t.captureToImage().toAwtImage(), "png", File(out, "$tag-$name.png")) }
     fun node(d: String) = t.onAllNodes(hasContentDescription(d)).onFirst()
-    fun click(d: String) { node(d).performClick(); wait(340) }
+    fun click(d: String) { node(d).performClick(); pause(340) }
     fun check(what: String, ok: Boolean) { if (!ok) { failed++; say("  FEHLER [$tag] $what") } else say("  ok [$tag] $what") }
     fun step(what: String, f: () -> Unit) { try { f() } catch (e: Throwable) { failed++; say("  FEHLER [$tag] $what: ${e.javaClass.simpleName} ${e.message?.lineSequence()?.take(4)?.joinToString(" ")}"); try { shot("fehler-" + what.take(20).replace(Regex("[^A-Za-z]"), "")) } catch (_: Throwable) {} } }
 }
@@ -70,32 +70,32 @@ fun Ui.tour() {
     step("Song bauen") { vm.createSong(Style.MELODIC_HOUSE, Muse.AUTO, 0, false); frames(4); check("Song hat Spuren und Takte", vm.song.tracks.size == 7 && vm.song.bars > 100) }
     shot("02-song")
     step("Abspielen") { click("Song abspielen"); audio(1.0); check("Zeit läuft", vm.playing && vm.tick > 300); shot("03-spielt"); click("Stopp"); audio(0.1); check("steht", !vm.playing) }
-    step("Marker") { node("Taktleiste").performTouchInput { down(Offset(width * 0.5f, height * 0.5f)); up() }; wait(100); check("Marker gesetzt (${vm.cursor})", vm.cursor > 5) }
+    step("Marker") { node("Taktleiste").performTouchInput { down(Offset(width * 0.5f, height * 0.5f)); up() }; pause(100); check("Marker gesetzt (${vm.cursor})", vm.cursor > 5) }
     step("Loop") { node("Taktleiste").performTouchInput { down(Offset(width * 0.2f, height * 0.5f)); moveTo(Offset(width * 0.3f, height * 0.5f)); moveTo(Offset(width * 0.45f, height * 0.5f)); up() }; frames(); check("Loop ${vm.song.loopFrom}–${vm.song.loopTo}", vm.song.loopOn && vm.song.loopTo > vm.song.loopFrom) }
     shot("04-loop"); step("Loop aus") { click("Loop") }
-    step("Abschnitt-Menü") { node("Abschnitte").performTouchInput { down(Offset(width * 0.3f, height * 0.5f)); up() }; wait(340); check("Menü offen", vm.sheet is Sheet.PartMenu); shot("05-abschnitt"); click("Schließen") }
+    step("Abschnitt-Menü") { node("Abschnitte").performTouchInput { down(Offset(width * 0.3f, height * 0.5f)); up() }; pause(340); check("Menü offen", vm.sheet is Sheet.PartMenu); shot("05-abschnitt"); click("Schließen") }
     step("Spur wählen") { click("Spur Bass"); check("Bass gewählt", vm.track?.role == Role.BASS) }
     step("Vorhören") { click("Baustein vorhören"); audio(0.8); check("Baustein allein", vm.previewClip >= 0 && vm.playing && !vm.songRunning); shot("06-vorhoeren"); click("Baustein vorhören"); audio(0.1); check("aus", !vm.playing) }
     step("Baustein ziehen") {
         val n0 = vm.track!!.places.sumOf { it.bars }; val cl = vm.track!!.clips[1]
         vm.track!!.places.clear(); vm.changed(); frames()
         val chip = node("Baustein Bass ${cl.name}"); val a = chip.fetchSemanticsNode().boundsInRoot.center; val z = node("Zeitachse").fetchSemanticsNode().boundsInRoot
-        t.onRoot().performTouchInput { down(a) }; wait(400); t.onRoot().performTouchInput { moveTo(a + Offset(0f, -30f)) }; frames(2)
+        t.onRoot().performTouchInput { down(a) }; pause(400); t.onRoot().performTouchInput { moveTo(a + Offset(0f, -30f)) }; frames(2)
         t.onRoot().performTouchInput { moveTo(Offset(z.left + z.width * 0.4f, z.top + z.height * 0.4f)) }; frames(3); shot("07-ziehen"); t.onRoot().performTouchInput { up() }; frames(3)
         check("abgelegt (vorher $n0 Takte)", vm.track!!.places.size == 1 && vm.track!!.places[0].clip == cl.id); click("Rückgängig"); check("Rückgängig stellt wieder her", vm.canRedo)
     }
     // Noten
     step("Noten Synth") { vm.selectTrack(vm.song.tracks.first { it.role == Role.LEAD }.id); vm.open(Area.NOTES); frames(4); shot("08-noten")
         val c = vm.clip!!; val n0 = c.notes.size
-        node("Noten").performTouchInput { down(Offset(width * 0.52f, height * 0.22f)); up() }; wait(100); val n1 = vm.clip!!.notes.size; check("Tipp setzt Note ($n0 → $n1)", n1 == n0 + 1)
-        node("Noten").performTouchInput { down(Offset(width * 0.52f, height * 0.22f)); up() }; wait(100); check("Tipp löscht Note", vm.clip!!.notes.size == n0)
+        node("Noten").performTouchInput { down(Offset(width * 0.52f, height * 0.22f)); up() }; pause(100); val n1 = vm.clip!!.notes.size; check("Tipp setzt Note ($n0 → $n1)", n1 == n0 + 1)
+        node("Noten").performTouchInput { down(Offset(width * 0.52f, height * 0.22f)); up() }; pause(100); check("Tipp löscht Note", vm.clip!!.notes.size == n0)
         node("Noten").performTouchInput { down(Offset(width * 0.3f, height * 0.18f)); for (i in 1..8) moveBy(Offset(width * 0.03f, 0f)); up() }; frames(); val l = vm.clip!!.notes.last(); check("Wischen zieht lange Note (${l.len} Ticks)", l.len > 48) }
     step("Tastatur") { vm.keyboard = true; frames(3); node("Tastatur").performTouchInput { down(Offset(width * 0.3f, height * 0.7f)) }; frames(); check("Taste gedrückt", vm.pressed.size == 1); audio(0.2); shot("09-tasten"); node("Tastatur").performTouchInput { up() }; frames(); check("Taste los", vm.pressed.isEmpty()); vm.keyboard = false }
     step("Verlauf") { notesState().lane = Lane.FILTER; frames(); node("Noten").performTouchInput { down(Offset(width * 0.3f, height * 0.98f)); for (i in 1..10) moveBy(Offset(width * 0.05f, -2f)); up() }; frames(); check("Filter-Verlauf gezeichnet", vm.clip!!.lane(Lane.FILTER, -1) != null); shot("10-verlauf"); notesState().lane = -1 }
     step("Noten Drums") { vm.selectTrack(vm.song.tracks[0].id); frames(4); shot("11-drums"); val c = vm.clip!!; val n0 = c.notes.size; node("Noten").performTouchInput { down(Offset(width * 0.3f, height * 0.55f)); for (i in 1..12) moveBy(Offset(width * 0.05f, 0f)); up() }; frames(); check("Wischen ändert Schläge ($n0 → ${vm.clip!!.notes.size})", vm.clip!!.notes.size != n0) }
-    step("Klang") { vm.open(Area.SOUND); frames(3); shot("12-klang-drums"); vm.selectTrack(vm.song.tracks.first { it.role == Role.LEAD }.id); setExpert(false); frames(3); shot("13-klang"); setExpert(true); frames(3); shot("14-baukasten"); setExpert(false) }
+    step("Klang") { vm.open(Area.SOUND); frames(3); shot("12-klang-drums"); vm.selectTrack(vm.song.tracks.first { it.role == Role.LEAD }.id); openExpert(false); frames(3); shot("13-klang"); openExpert(true); frames(3); shot("14-baukasten"); openExpert(false) }
     step("Wertfeld") { frames(2); val v0 = vm.track!!.patch.v[9]; node("Helligkeit").performTouchInput { down(center); for (i in 1..8) moveBy(Offset(-width * 0.05f, 0f)); up() }; frames(); check("Wischen dreht Helligkeit ($v0 → ${vm.track!!.patch.v[9]})", vm.track!!.patch.v[9] < v0) }
-    step("Effekte") { vm.open(Area.FX); frames(3); node("Equalizer").performTouchInput { down(Offset(width * 0.2f, height * 0.4f)); moveBy(Offset(0f, 12f)); moveBy(Offset(0f, 30f)); up() }; frames(); check("EQ gezogen", vm.track!!.strip.eq.any { it != 0f }); node("Phaser").performClick(); wait(340); check("Plugin an", vm.track!!.strip.plug[3] > 0f); shot("15-effekte"); vm.selectTrack(vm.song.tracks[0].id); frames(3); shot("16-effekte-drums") }
+    step("Effekte") { vm.open(Area.FX); frames(3); node("Equalizer").performTouchInput { down(Offset(width * 0.2f, height * 0.4f)); moveBy(Offset(0f, 12f)); moveBy(Offset(0f, 30f)); up() }; frames(); check("EQ gezogen", vm.track!!.strip.eq.any { it != 0f }); node("Phaser").performClick(); pause(340); check("Plugin an", vm.track!!.strip.plug[3] > 0f); shot("15-effekte"); vm.selectTrack(vm.song.tracks[0].id); frames(3); shot("16-effekte-drums") }
     step("Mischpult") { vm.open(Area.MIX); vm.playSong(40); audio(0.6); shot("17-mischpult"); vm.stop(); audio(0.1) }
     step("Gesang") { vm.selectTrack(vm.song.tracks.last().id); vm.open(Area.SOUND); frames(3); vm.toggleVoice(); audio(0.5); shot("18-gesang"); vm.toggleVoice(); frames(3); check("Take liegt auf der Spur", vm.track!!.places.size == 1) }
     vm.open(Area.SONG); if (vm.wide) vm.dock = Area.CLIPS

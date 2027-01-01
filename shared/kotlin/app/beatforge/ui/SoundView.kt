@@ -29,7 +29,7 @@ import app.beatforge.studio.Studio
 
 private var soundCat by mutableIntStateOf(-1)
 private var expert by mutableStateOf(false)
-internal fun setExpert(on: Boolean) { expert = on }
+internal fun openExpert(on: Boolean) { expert = on }
 
 /** Klang der gewählten Spur: links aussuchen, rechts formen. */
 @Composable
