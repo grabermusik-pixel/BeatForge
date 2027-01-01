@@ -12,9 +12,12 @@ android {
         applicationId = "de.grabermusik.beatforge"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 20
+        versionName = "2.0"
     }
+
+    // Klang, Logik und Oberfläche liegen in shared/ und sind für Android und Mac dieselben Dateien
+    sourceSets["main"].java.srcDir("../shared/kotlin")
 
     // Fester Schlüssel im Projekt: so lässt sich jede neu gebaute Version über die alte installieren,
     // ohne dass Projekte und Instrumente verloren gehen (egal ob am Rechner oder in der Cloud gebaut).
@@ -62,6 +65,5 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material3:material3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }

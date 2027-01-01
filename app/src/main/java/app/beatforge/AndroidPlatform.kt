@@ -12,6 +12,10 @@ import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import app.beatforge.engine.Engine
+import app.beatforge.studio.AudioOut
+import app.beatforge.studio.MicIn
+import app.beatforge.studio.Platform
+import app.beatforge.studio.Studio
 import java.io.File
 import java.io.OutputStream
 
@@ -66,6 +70,7 @@ class AndroidPlatform(private val app: Application) : Platform {
         }
     }
 
+    override val desktop get() = false
     override val exportHint: String get() = "Musik/BeatForge"
     override val shareLabel: String get() = "Teilen"
 
@@ -83,7 +88,7 @@ class AndroidPlatform(private val app: Application) : Platform {
 /** Hält den App-Zustand über Drehen und Auf-/Zuklappen hinweg am Leben. */
 class VmHolder(app: Application) : AndroidViewModel(app) {
     val platform = AndroidPlatform(app)
-    val vm = MainViewModel(platform)
+    val vm = Studio(platform)
 
     override fun onCleared() {
         platform.permissionRequest = null

@@ -8,6 +8,8 @@ import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.os.Process
 import app.beatforge.engine.Engine
+import app.beatforge.studio.AudioOut
+import app.beatforge.studio.MicIn
 
 /** Spielt die Engine über einen eigenen Audio-Thread ab. */
 class AudioPlayer(private val engine: Engine) : AudioOut {

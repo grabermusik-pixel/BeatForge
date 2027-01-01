@@ -15,3 +15,5 @@ dependencyResolutionManagement {
 rootProject.name = "BeatForge"
 include(":app")
 include(":desktop")
+// Nur für die Prüfung in der Cloud: bedient die Oberfläche automatisch und macht Bilder davon
+include(":shots")

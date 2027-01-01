@@ -1,8 +1,8 @@
 package app.beatforge.desktop
 
-import app.beatforge.AudioOut
-import app.beatforge.MicIn
-import app.beatforge.Platform
+import app.beatforge.studio.AudioOut
+import app.beatforge.studio.MicIn
+import app.beatforge.studio.Platform
 import app.beatforge.engine.Engine
 import java.awt.Desktop
 import java.io.File
@@ -46,6 +46,8 @@ class DesktopPlatform : Platform {
 
     /** macOS fragt beim ersten Öffnen des Mikrofons von selbst nach der Erlaubnis. */
     override fun withMicPermission(result: (Boolean) -> Unit) = result(true)
+
+    override val desktop get() = true
 
     private val exportDir = File(home, "Music/BeatForge")
 

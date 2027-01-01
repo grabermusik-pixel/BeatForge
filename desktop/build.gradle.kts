@@ -9,10 +9,9 @@ plugins {
 kotlin {
     jvmToolchain(17)
     sourceSets.named("main") {
-        // Engine, Oberfläche und App-Logik sind dieselben Dateien wie in der Android-App
-        kotlin.srcDir("../app/src/main/java/app/beatforge/engine")
-        kotlin.srcDir("../app/src/main/java/app/beatforge/ui")
-        kotlin.srcDir("../app/src/main/java/app/beatforge/core")
+        // Klang, Logik und Oberfläche sind dieselben Dateien wie in der Android-App
+        kotlin.srcDir("../shared/kotlin")
+        resources.srcDir("../app/src/main/res/font")
     }
 }
 
@@ -21,7 +20,7 @@ dependencies {
     // Linux-Rechner in der Cloud für den Mac zusammenbauen
     implementation(compose.desktop.macos_arm64)
     implementation(compose.desktop.macos_x64)
-    implementation(compose.material3)
+    implementation(compose.foundation)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
 }
 
@@ -31,7 +30,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg)
             packageName = "BeatForge"
-            packageVersion = "1.0.0"
+            packageVersion = "2.0.0"
             description = "BeatForge – Musik bauen"
             macOS {
                 bundleID = "de.grabermusik.beatforge"

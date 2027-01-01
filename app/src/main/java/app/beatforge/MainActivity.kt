@@ -6,13 +6,19 @@ import android.media.AudioManager
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import app.beatforge.ui.App
 import app.beatforge.ui.BeatForgeTheme
+
+private val barlow = FontFamily(Font(R.font.barlow_400, FontWeight(400)), Font(R.font.barlow_500, FontWeight(500)), Font(R.font.barlow_600, FontWeight(600)), Font(R.font.barlow_700, FontWeight(700)))
 
 class MainActivity : ComponentActivity() {
     private val holder: VmHolder by viewModels()
@@ -36,7 +42,10 @@ class MainActivity : ComponentActivity() {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
         val vm = holder.vm
-        setContent { BeatForgeTheme { App(vm) } }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { if (!vm.back()) moveTaskToBack(true) }
+        })
+        setContent { BeatForgeTheme(barlow) { App(vm) } }
     }
 
     override fun onStart() {
