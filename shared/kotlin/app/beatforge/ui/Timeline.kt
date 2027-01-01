@@ -136,6 +136,7 @@ fun Timeline(vm: Studio, drag: DragState, head: Dp, row: Dp) {
                 Box(Modifier.fillMaxWidth().weight(1f).onSizeChanged { height = it.height.toFloat() }) {
                     Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Zeitachse" }.arrangeGestures(vm, v, { rowAt(it) }, { top(it) }, rowPx, { clampScroll() })) {
                         vm.rev
+                        if (v.barW <= 0f) return@Canvas
                         val bw = v.barW; val first = (v.sx / bw).toInt(); val last = ((v.sx + size.width) / bw).toInt() + 1
                         val grid = if (bw > 22.dp.toPx()) 1 else if (bw > 7.dp.toPx()) 4 else 16
                         for ((i, t) in song.tracks.withIndex()) {
@@ -257,6 +258,7 @@ private fun Ruler(vm: Studio, v: TimelineView, tm: TextMeasurer, small: TextStyl
         }
     }) {
         vm.rev
+        if (v.barW <= 0f) return@Canvas           // vor der ersten Größenmessung
         val bw = v.barW; val step = when { bw > 34.dp.toPx() -> 1; bw > 12.dp.toPx() -> 4; bw > 5.dp.toPx() -> 8; else -> 16 }
         val a = song.loopFrom * bw - v.sx; val b = song.loopTo * bw - v.sx
         if (song.loopTo > song.loopFrom) { val c = if (song.loopOn) C.text else C.high; drawRect(c.copy(alpha = if (song.loopOn) 0.22f else 0.3f), Offset(a, 0f), Size(b - a, size.height)); drawRect(c, Offset(a, 0f), Size(b - a, 3.dp.toPx())); for (x in floatArrayOf(a, b - 3.dp.toPx())) drawRect(c, Offset(x, 0f), Size(3.dp.toPx(), size.height)) }
@@ -270,6 +272,7 @@ private fun Ruler(vm: Studio, v: TimelineView, tm: TextMeasurer, small: TextStyl
     }) {
         Canvas(Modifier.fillMaxSize()) {
             vm.rev
+            if (v.barW <= 0f) return@Canvas
             for (p in song.parts) { val x = p.bar * v.barW - v.sx; val w = p.bars * v.barW; if (x > size.width || x + w < 0) continue
                 drawRect(if (Part.isPeak(p.type)) C.high else C.raised, Offset(x + 0.5f, 2f), Size(w - 1.5f, size.height - 4)); label(tm, name, if (w > 54.dp.toPx()) "${Part.NAMES[p.type]}  ${p.bars}" else Part.NAMES[p.type], x + 6.dp.toPx(), 7.dp.toPx(), w - 8.dp.toPx()) }
             val end = (song.parts.maxOfOrNull { it.end } ?: 0) * v.barW - v.sx
