@@ -94,7 +94,7 @@ private fun ColumnScope.Body(vm: Studio, s: Sheet) {
             var st by remember { mutableIntStateOf(song.style.ordinal) }; var mood by remember { mutableIntStateOf(Muse.AUTO) }; var tp by remember { mutableIntStateOf(0) }
             val style = Style.values()[st]; val tpl = Arranger.templates(style); tp = tp.coerceIn(0, tpl.size - 1)
             T("Stil", size = 14, color = C.dim)
-            Tiles(if (vm.wide) 180.dp else 108.dp, Style.values().map { x -> cell { m -> Btn(x.label, m, on = x.ordinal == st, height = 42.dp) { st = x.ordinal; tp = 0 } } })
+            Tiles(if (vm.wide) 180.dp else 108.dp, Style.values().map { x -> cell { m -> Btn(x.label.replace("Progressive House", "Progressive"), m, on = x.ordinal == st, height = 42.dp) { st = x.ordinal; tp = 0 } } })
             Hint("${style.label}: ${style.info}, ${style.bpm.first} bis ${style.bpm.last} BPM")
             T("Stimmung", size = 14, color = C.dim); Seg(listOf("Dunkel", "Passend zum Stil", "Hell"), mood, Modifier.fillMaxWidth()) { mood = it }
             T("Aufbau", size = 14, color = C.dim)

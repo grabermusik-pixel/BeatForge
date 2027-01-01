@@ -72,7 +72,7 @@ fun DrawScope.miniNotes(c: Clip, color: Color, x0: Float, y0: Float, w: Float, h
             val s = base + n.start; if (s < 0 || s >= repeatBars * BAR) continue
             val y = if (drums) y0 + n.pitch * rh else y0 + (hi - n.pitch) * rh
             val x = x0 + s * perTick
-            drawRect(color, Offset(x, y), Size(Math.max(if (drums) 1.5f else 2f, Math.min((if (drums) 12 else n.len) * perTick - 0.5f, x0 + w - x)), Math.max(1.5f, rh * 0.8f)))
+            drawRect(color, Offset(x, y), Size(Math.max(if (drums) 1.5f else 2f, Math.min((if (drums && n.len <= STEP) 12 else n.len) * perTick - 0.5f, x0 + w - x)), Math.max(1.5f, rh * 0.8f)))
         }
         base += c.ticks
     }
@@ -85,7 +85,11 @@ fun DrawScope.miniWave(d: ShortArray, color: Color, x0: Float, y0: Float, w: Flo
         val v = (m / 32768f * 1.6f).coerceIn(0.02f, 1f) * h; drawRect(color, Offset(x0 + i * 2f, y0 + (h - v) / 2), Size(1.4f, v)) }
 }
 
-fun DrawScope.label(tm: TextMeasurer, style: TextStyle, text: String, x: Float, y: Float, maxW: Float) { if (maxW > 6f) drawText(tm, text, Offset(x, y), style, maxLines = 1, softWrap = false, size = Size(maxW, 40.sp.toPx())) }
+fun DrawScope.label(tm: TextMeasurer, style: TextStyle, text: String, x: Float, y: Float, maxW: Float) {
+    if (maxW <= 6f) return
+    val r = tm.measure(text, style, maxLines = 1, softWrap = false, constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxW.toInt()), density = this, layoutDirection = layoutDirection)
+    drawText(r, style.color, Offset(x, y))
+}
 
 @Composable
 fun Timeline(vm: Studio, drag: DragState, head: Dp, row: Dp) {

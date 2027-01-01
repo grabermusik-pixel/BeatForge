@@ -14,7 +14,17 @@ object Theory {
     const val DORIAN = 1
     const val PHRYGIAN = 2
     const val MAJOR = 3
-    val NOTES = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "H")
+    private val SHARP = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "B", "H")
+    private val FLAT = arrayOf("C", "Des", "D", "Es", "E", "F", "Ges", "G", "As", "A", "B", "H")
+    /** Ob die aktuelle Tonart mit b geschrieben wird (D-Moll hat ein B, kein Ais). */
+    @Volatile var flat = false
+    /** Tonnamen in deutscher Schreibweise, passend zur Tonart. */
+    val NOTES: Array<String> get() = if (flat) FLAT else SHARP
+
+    fun spell(root: Int, scale: Int) {
+        val major = Math.floorMod(root + intArrayOf(3, 10, 8, 0, 3)[scale.coerceIn(0, 4)], 12)
+        flat = major == 5 || major == 10 || major == 3 || major == 8 || major == 1
+    }
 
     /** Leiterstufe (auch negativ) -> Halbtöne über dem Grundton. */
     fun semis(scale: Int, degree: Int): Int {

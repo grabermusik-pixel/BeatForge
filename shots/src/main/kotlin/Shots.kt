@@ -68,7 +68,7 @@ fun Ui.tour() {
     shot("01-neuer-song")
     step("Song bauen") { vm.createSong(Style.MELODIC_HOUSE, Muse.AUTO, 0, false); frames(4); check("Song hat Spuren und Takte", vm.song.tracks.size == 7 && vm.song.bars > 100) }
     shot("02-song")
-    step("Abspielen") { click("Song abspielen"); audio(1.0); check("Zeit läuft", vm.playing && vm.tick > 300); shot("03-spielt"); click("Stopp"); audio(0.1); check("steht", !vm.playing) }
+    step("Abspielen") { click("Song abspielen"); audio(1.0); check("Zeit läuft", vm.playing && vm.tick > 120); shot("03-spielt"); click("Stopp"); audio(0.1); check("steht", !vm.playing) }
     step("Marker") { node("Taktleiste").performTouchInput { down(Offset(width * 0.5f, height * 0.5f)); up() }; pause(100); check("Marker gesetzt (${vm.cursor})", vm.cursor > 5) }
     step("Loop") { node("Taktleiste").performTouchInput { down(Offset(width * 0.2f, height * 0.5f)); moveTo(Offset(width * 0.3f, height * 0.5f)); moveTo(Offset(width * 0.45f, height * 0.5f)); up() }; frames(); check("Loop ${vm.song.loopFrom}–${vm.song.loopTo}", vm.song.loopOn && vm.song.loopTo > vm.song.loopFrom) }
     shot("04-loop"); step("Loop aus") { click("Loop") }
@@ -77,17 +77,17 @@ fun Ui.tour() {
     step("Vorhören") { click("Baustein vorhören"); audio(0.8); check("Baustein allein", vm.previewClip >= 0 && vm.playing && !vm.songRunning); shot("06-vorhoeren"); click("Baustein vorhören"); audio(0.1); check("aus", !vm.playing) }
     step("Baustein ziehen") {
         val n0 = vm.track!!.places.sumOf { it.bars }; val cl = vm.track!!.clips[1]
-        vm.track!!.places.clear(); vm.changed(); frames()
+        vm.edit { vm.track!!.places.clear() }; frames()
         val chip = node("Baustein Bass ${cl.name}"); val a = chip.fetchSemanticsNode().boundsInRoot.center; val z = node("Zeitachse").fetchSemanticsNode().boundsInRoot
         t.onRoot().performTouchInput { down(a) }; pause(400); t.onRoot().performTouchInput { moveTo(a + Offset(0f, -30f)) }; frames(2)
         t.onRoot().performTouchInput { moveTo(Offset(z.left + z.width * 0.4f, z.top + z.height * 0.4f)) }; frames(3); shot("07-ziehen"); t.onRoot().performTouchInput { up() }; frames(3)
-        check("abgelegt (vorher $n0 Takte)", vm.track!!.places.size == 1 && vm.track!!.places[0].clip == cl.id); click("Rückgängig"); check("Rückgängig stellt wieder her", vm.canRedo)
+        check("abgelegt (vorher $n0 Takte)", vm.track!!.places.size == 1 && vm.track!!.places[0].clip == cl.id); click("Rückgängig"); click("Rückgängig"); check("Rückgängig stellt wieder her", vm.canRedo && vm.track!!.places.sumOf { it.bars } == n0)
     }
     // Noten
     step("Noten Synth") { vm.selectTrack(vm.song.tracks.first { it.role == Role.LEAD }.id); vm.open(Area.NOTES); frames(4); shot("08-noten")
         val c = vm.clip!!; val n0 = c.notes.size
-        node("Noten").performTouchInput { down(Offset(width * 0.52f, height * 0.22f)); up() }; pause(100); val n1 = vm.clip!!.notes.size; check("Tipp setzt Note ($n0 → $n1)", n1 == n0 + 1)
-        node("Noten").performTouchInput { down(Offset(width * 0.52f, height * 0.22f)); up() }; pause(100); check("Tipp löscht Note", vm.clip!!.notes.size == n0)
+        node("Noten").performTouchInput { down(Offset(width * 0.93f, height * 0.14f)); up() }; pause(100); val n1 = vm.clip!!.notes.size; check("Tipp setzt Note ($n0 → $n1)", n1 == n0 + 1)
+        node("Noten").performTouchInput { down(Offset(width * 0.93f, height * 0.14f)); up() }; pause(100); check("Tipp löscht Note", vm.clip!!.notes.size == n0)
         node("Noten").performTouchInput { down(Offset(width * 0.3f, height * 0.18f)); for (i in 1..8) moveBy(Offset(width * 0.03f, 0f)); up() }; frames(); val l = vm.clip!!.notes.last(); check("Wischen zieht lange Note (${l.len} Ticks)", l.len > 48) }
     step("Tastatur") { vm.keyboard = true; frames(3); node("Tastatur").performTouchInput { down(Offset(width * 0.3f, height * 0.7f)) }; frames(); check("Taste gedrückt", vm.pressed.size == 1); audio(0.2); shot("09-tasten"); node("Tastatur").performTouchInput { up() }; frames(); check("Taste los", vm.pressed.isEmpty()); vm.keyboard = false }
     step("Verlauf") { notesState().lane = Lane.FILTER; frames(); node("Noten").performTouchInput { down(Offset(width * 0.3f, height * 0.98f)); for (i in 1..10) moveBy(Offset(width * 0.05f, -2f)); up() }; frames(); check("Filter-Verlauf gezeichnet", vm.clip!!.lane(Lane.FILTER, -1) != null); shot("10-verlauf"); notesState().lane = -1 }

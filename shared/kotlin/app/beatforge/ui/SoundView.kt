@@ -115,7 +115,7 @@ private fun Editor(vm: Studio, t: Track) {
             if (wave == 3) { add(tile("FM-Verhältnis", Patch.FM_RATIO, 0.5f, 8f) { num(it, 2) }); add(tile("FM-Stärke", Patch.FM_INDEX, 0f, 8f) { num(it) }); add(tile("FM-Abklingen", Patch.FM_DECAY, 0.02f, 3f, log = true, fmt = sec)) }
             if (wave == 4) { add(tile("Saite klingt", Patch.KS_DECAY, 0.98f, 0.9995f) { pct((it - 0.98f) / 0.0195f) }); add(tile("Zupfhärte", Patch.KS_BRIGHT, 0.05f, 1f, fmt = ::pct)) }
             if (wave != 4 && wave != 5) { add(tile("Stimmen", Patch.UNISON, 1f, 7f) { "${Math.round(it)}" }); add(tile("Verstimmung", Patch.DETUNE, 0f, 0.03f) { num(it * 1731f, 0) + " ct" }) }
-            add(cell { m -> Seg(listOf("Mehrstimmig", "Einstimmig"), if (p.mono) 1 else 0, m, col, 48.dp) { vm.begin(); set(Patch.MONO, it.toFloat()) } })
+            add(cell { m -> Seg(listOf("Poly", "Mono"), if (p.mono) 1 else 0, m, col, 48.dp) { vm.begin(); set(Patch.MONO, it.toFloat()) } })
             if (p.mono) add(tile("Gleiten", Patch.GLIDE, 0f, 0.5f, fmt = sec))
         })
         if (wave != 4 && wave != 5) Tiles(104.dp, listOf<Cell>(

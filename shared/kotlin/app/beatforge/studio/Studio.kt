@@ -126,7 +126,7 @@ class Studio(private val platform: Platform) {
         if (!keep || s.track(trackId) == null) { trackId = s.tracks.firstOrNull()?.id ?: -1; clipId = -1 }
         if (s.track(trackId)?.clip(clipId) == null) clipId = s.track(trackId)?.clips?.firstOrNull()?.id ?: -1
         padIndex = padIndex.coerceIn(0, Track.PADS - 1)
-        syncKeys(); loadAudio(); changed()
+        Theory.spell(s.root, s.scale); syncKeys(); loadAudio(); changed()
     }
 
     // ------------------------------------------------------------ Songs speichern (immer automatisch)
@@ -396,7 +396,7 @@ class Studio(private val platform: Platform) {
         edit {
             val r0 = song.root; val s0 = song.scale
             for (t in song.tracks) if (t.kind == Kind.SYNTH) for (c in t.clips) for (n in c.notes) n.pitch = Theory.transpose(n.pitch, r0, s0, root, scale)
-            song.root = root; song.scale = scale
+            song.root = root; song.scale = scale; Theory.spell(root, scale)
         }
     }
     /** Neue Akkordfolge: Bass, Akkorde, Melodie und Arpeggio rücken Takt für Takt mit. */

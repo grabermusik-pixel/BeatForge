@@ -44,7 +44,8 @@ fun Btn(
     label: String?, modifier: Modifier = Modifier, icon: Ic? = null, on: Boolean = false, color: Color = C.text, enabled: Boolean = true,
     height: Dp = 40.dp, quiet: Boolean = false, desc: String = label ?: "", onLong: (() -> Unit)? = null, onTap: () -> Unit
 ) {
-    val fg = if (on) C.ink else if (color == C.text || quiet) C.text else color
+    // farbige Schrift nur für Aufnahme und Löschen; sonst bedeutet Farbe „ausgewählt“
+    val fg = if (on) C.ink else if (color == C.glow) color else C.text
     Row(
         modifier.height(height).clip(Corner).background(if (on) color else if (quiet) Color.Transparent else C.raised).alpha(if (enabled) 1f else 0.38f)
             .semantics { contentDescription = desc }.tap(enabled, onLong, onTap).padding(horizontal = if (label == null) 11.dp else 12.dp),
@@ -76,7 +77,7 @@ fun Seg(options: List<String>, selected: Int, modifier: Modifier = Modifier, col
 @Composable
 fun Value(
     label: String, value: Float, min: Float, max: Float, text: String, color: Color, modifier: Modifier = Modifier,
-    default: Float = min, log: Boolean = false, center: Boolean = false, off: Boolean = false, height: Dp = 48.dp,
+    default: Float = min, log: Boolean = false, center: Boolean = false, off: Boolean = false, height: Dp = 52.dp,
     onTap: (() -> Unit)? = null, onStart: () -> Unit, onChange: (Float) -> Unit
 ) {
     fun norm(v: Float) = (if (log) (Math.log((v / min).toDouble()) / Math.log((max / min).toDouble())).toFloat() else (v - min) / (max - min)).coerceIn(0f, 1f)
@@ -90,8 +91,9 @@ fun Value(
                 if (!off) {
                     val a = if (center) 0.5f else 0f
                     val l = minOf(a, x) * size.width; val r = maxOf(a, x) * size.width
-                    drawRect(color.copy(alpha = if (held) 0.42f else 0.26f), Offset(l, 0f), Size(r - l, size.height))
-                    val w = 2.5.dp.toPx(); drawRect(color, Offset((x * size.width - w / 2).coerceIn(0f, size.width - w), 0f), Size(w, size.height))
+                    drawRect(color.copy(alpha = if (held) 0.34f else 0.2f), Offset(l, 0f), Size(r - l, size.height))
+                    val bar = 4.dp.toPx(); drawRect(color, Offset(l, size.height - bar), Size(Math.max(r - l, 0f), bar))
+                    val w = 4.dp.toPx(); drawRect(if (held) C.text else color, Offset((x * size.width - w / 2).coerceIn(0f, size.width - w), size.height - bar * 2), Size(w, bar * 2))
                 }
             }
             .semantics { contentDescription = label }
@@ -112,10 +114,10 @@ fun Value(
                         held = false
                     }
                 }
-            }.padding(horizontal = 9.dp, vertical = 5.dp)
+            }.padding(start = 9.dp, end = 5.dp, top = if (label.isEmpty()) 2.dp else 4.dp, bottom = if (label.isEmpty()) 9.dp else 8.dp)
     ) {
-        T(label, Modifier.align(Alignment.TopStart), size = 12, color = if (off) C.faint else C.dim, weight = 500)
-        T(text, Modifier.align(Alignment.BottomStart), size = 15, color = if (off) C.faint else C.text, weight = 600)
+        if (label.isNotEmpty()) T(label, Modifier.align(Alignment.TopStart), size = 12, color = if (off) C.faint else C.dim, weight = 500)
+        T(text, Modifier.align(Alignment.BottomStart), size = if (label.isEmpty()) 12 else 15, color = if (off) C.faint else C.text, weight = 600)
     }
 }
 
@@ -153,13 +155,16 @@ fun Hint(text: String, modifier: Modifier = Modifier) = T(text, modifier, size =
 fun Strip(modifier: Modifier = Modifier, gap: Dp = 6.dp, content: @Composable RowScope.() -> Unit) =
     Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically, content = content)
 
-/** Auswahlfeld, das eine Liste öffnet. */
+/** Auswahlfeld, das eine Liste öffnet. Flach (Werkzeugleiste) steht alles in einer Zeile. */
 @Composable
-fun Choice(label: String, value: String, modifier: Modifier = Modifier, color: Color = C.text, height: Dp = 48.dp, onOpen: () -> Unit) = Row(
-    modifier.height(height).clip(Corner).background(C.raised).tap { onOpen() }.semantics { contentDescription = label }.padding(start = 9.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically
-) {
-    Column(Modifier.weight(1f, fill = false)) { T(label, size = 12, color = C.dim); T(value, size = 15, weight = 600, color = color) }
-    Spacer(Modifier.width(6.dp)); Icon(Ic.DOWN, C.faint, 12.dp)
+fun Choice(label: String, value: String, modifier: Modifier = Modifier, color: Color = C.text, height: Dp = 48.dp, onOpen: () -> Unit) {
+    val m = modifier.height(height).clip(Corner).background(C.raised).tap { onOpen() }.semantics { contentDescription = label }
+    if (height < 46.dp) Row(m.padding(start = 10.dp, end = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        T(label, size = 13, color = C.dim); Spacer(Modifier.width(7.dp)); T(value, size = 14, weight = 600, color = color); Spacer(Modifier.width(7.dp)); Icon(Ic.DOWN, C.faint, 10.dp)
+    } else Row(m.padding(start = 9.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { T(label, size = 12, color = C.dim); T(value, size = 15, weight = 600, color = color) }
+        Spacer(Modifier.width(6.dp)); Icon(Ic.DOWN, C.faint, 12.dp)
+    }
 }
 
 @Composable

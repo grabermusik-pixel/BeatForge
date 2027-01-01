@@ -33,10 +33,10 @@ fun Shelf(vm: Studio, drag: DragState) {
     Column(Modifier.fillMaxSize()) {
         ClipActions(vm)
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (t in vm.song.tracks) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Tiles(600.dp, vm.song.tracks.map { t -> cell { m -> Row(m, verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.width(104.dp).height(52.dp).tap { vm.selectTrack(t.id) }, verticalAlignment = Alignment.CenterVertically) { Dot(C.track(t.color)); Spacer(Modifier.width(8.dp)); T(t.name, size = 14, weight = 600, color = if (t.id == vm.trackId) C.text else C.dim) }
                 ClipRow(vm, drag, t, Modifier.weight(1f))
-            }
+            } } })
             Spacer(Modifier.height(8.dp))
         }
     }

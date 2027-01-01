@@ -99,7 +99,7 @@ private fun LaneBar(vm: Studio, t: Track) = Strip(Modifier.background(C.panel).p
     val target = if (t.kind == Kind.DRUMS && ns.lane >= 0) "  ·  " + t.pads[vm.padIndex].name else ""
     for ((i, n) in names.withIndex()) {
         val p = i - 1; val used = p >= 0 && vm.clip?.lane(p, if (t.kind == Kind.DRUMS) vm.padIndex else -1) != null
-        Btn(n + (if (ns.lane == p) target else ""), on = ns.lane == p, color = if (used || ns.lane == p) C.track(t.color) else C.text, height = 32.dp, quiet = !(ns.lane == p)) { ns.lane = p }
+        Btn((if (used) "• " else "") + n + (if (ns.lane == p) target else ""), on = ns.lane == p, color = C.track(t.color), height = 32.dp, quiet = !(ns.lane == p)) { ns.lane = p }
     }
     if (ns.lane >= 0) Btn("Verlauf löschen", icon = Ic.TRASH, height = 32.dp, quiet = true) { val pad = if (t.kind == Kind.DRUMS) vm.padIndex else -1; vm.edit(t.id) { vm.clip?.lanes?.removeAll { it.param == ns.lane && it.pad == pad } } }
 }
@@ -122,12 +122,12 @@ private fun NoteGrid(vm: Studio, t: Track, c: Clip, laneDp: Float) {
         }
     }
     val bodyH = (h - rulH - laneH).coerceAtLeast(1f)
-    val minRow = with(den) { (if (drums) 22.dp else 15.dp).toPx() }
+    val minRow = with(den) { (if (drums) 17.dp else 15.dp).toPx() }
     val rowH = if (drums) Math.max(minRow, bodyH / rows.size) else with(den) { 20.dp.toPx() }.coerceAtLeast(minRow)
     val maxRow = ((rows.size - bodyH / rowH)).coerceAtLeast(0f)
     val key = "${song.hashCode()}/${t.id}/${c.id}/${ns.scaleOnly}"
     if (w > 1f && h > 1f && (ns.clipKey != key || ns.row < 0f)) {
-        ns.clipKey = key; ns.sx = 0f
+        ns.clipKey = key; ns.sx = 0f; ns.hover = null
         // auf die vorhandenen Noten einstellen
         if (!drums) { val mid = if (c.notes.isEmpty()) (if (t.role == Role.BASS) 40 else 64) else (c.notes.maxOf { it.pitch } + c.notes.minOf { it.pitch }) / 2; val i = rows.indexOfFirst { it <= mid }.coerceAtLeast(0); ns.row = (i - bodyH / rowH / 2).coerceIn(0f, maxRow) } else ns.row = 0f
         if (!vm.wide && c.bars > 2) ns.zoom = Math.max(ns.zoom, c.bars / 2f) else if (c.bars <= 2) ns.zoom = 1f
@@ -262,7 +262,7 @@ private fun NoteGrid(vm: Studio, t: Track, c: Clip, laneDp: Float) {
             // Tonnamen bzw. Pads links
             drawRect(C.panel, Offset(0f, rulH), Size(x0 - 1, size.height - rulH))
             for (i in f until Math.min(rows.size, f + n)) {
-                val y = rulH + (i - row0) * rowH; val r = rows[i]; if (y > yB) break
+                val y = rulH + (i - row0) * rowH; val r = rows[i]; if (y + rowH * 0.7f > yB) break
                 val live = c.notes.any { it.pitch == r && playT >= it.start && playT < it.start + Math.max(it.len, 16) }
                 if (live) drawRect(col, Offset(0f, y), Size(x0 - 2, rowH - 1)) else if (drums) { if (r == vm.padIndex) drawRect(C.high, Offset(0f, y), Size(x0 - 2, rowH - 1)) } else if (Theory.isBlack(r)) drawRect(C.ink, Offset(0f, y), Size(x0 * 0.5f, rowH - 1))
                 if (drums) label(tm, st.copy(color = if (live) C.ink else if (r == vm.padIndex) C.text else C.dim), t.pads[r].name, 8.dp.toPx(), y + (rowH - 17.dp.toPx()) / 2, x0 - 10.dp.toPx())
@@ -284,7 +284,6 @@ private fun NoteGrid(vm: Studio, t: Track, c: Clip, laneDp: Float) {
                     val l = c.lane(ns.lane, pad); val lo = Lane.MIN[ns.lane]; val z = top + hh * (1f - (Lane.NEUTRAL[ns.lane] - lo) / (1f - lo)); drawRect(C.high, Offset(x0, z), Size(size.width - x0, 1f))
                     if (l != null) for (i in l.v.indices) { val x = X(i * STEP.toFloat()); val ww = STEP * tickW; if (x + ww < x0 || x > size.width) continue; val y = top + hh * (1f - (l.v[i] - lo) / (1f - lo)); val a = Math.max(x0, x); drawRect(col.copy(alpha = 0.35f), Offset(a, Math.min(y, z)), Size(x + ww - 1 - a, Math.abs(z - y) + 1)); drawRect(col, Offset(a, y - 1), Size(x + ww - 1 - a, 2.dp.toPx())) }
                 }
-                label(tm, st, if (ns.lane < 0) "Anschlag" else Lane.NAMES[ns.lane], 6.dp.toPx(), yB + 5.dp.toPx(), x0 - 6.dp.toPx())
             }
             if (playT >= 0) { val x = X(playT); if (x >= x0) drawRect(C.glow, Offset(x, 0f), Size(2.dp.toPx(), size.height)) }
         }
