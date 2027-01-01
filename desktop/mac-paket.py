@@ -46,7 +46,7 @@ def build(arch, label):
         plistlib.dump({**base, "CFBundleExecutable": "BeatForge", "CFBundleIconFile": "BeatForge.icns", "CFBundleIdentifier": "de.grabermusik.beatforge", "CFBundleName": "BeatForge", "CFBundleDisplayName": "BeatForge",
                        "CFBundlePackageType": "APPL", "CFBundleSignature": "????", "LSMinimumSystemVersion": "11.0", "LSApplicationCategoryType": "public.app-category.music", "NSHighResolutionCapable": True,
                        "NSSupportsAutomaticGraphicsSwitching": True, "NSMicrophoneUsageDescription": "BeatForge nimmt Gesang über das Mikrofon auf."}, f)
-    run(TOOL("rcodesign"), "sign", app, stdout=subprocess.DEVNULL)
+    run(TOOL("rcodesign"), "sign", "--entitlements-xml-file", os.path.join(HERE, "rechte.plist"), app, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     # DMG: Mac-Dateisystem füllen und in Apples Abbild-Format umwandeln
     raw = os.path.join(w, "raw.hfs"); size = sum(os.path.getsize(os.path.join(d, x)) for d, _, fs in os.walk(app) for x in fs if not os.path.islink(os.path.join(d, x)))
     with open(raw, "wb") as f: f.truncate((size // (1 << 20) + 30) << 20)
@@ -60,7 +60,7 @@ def build(arch, label):
             if os.access(p, os.X_OK) and not os.path.islink(p): subprocess.run([hfs, raw, "chmod", "755", "/" + os.path.relpath(p, os.path.join(w, "root"))], check=True, stdout=subprocess.DEVNULL)
     dmg = os.path.join(OUT, f"BeatForge-{VERSION}-{label}.dmg")
     if os.path.exists(dmg): os.remove(dmg)
-    run(TOOL("dmg"), "dmg", raw, dmg, stdout=subprocess.DEVNULL)
+    run(TOOL("dmg"), "build", raw, dmg, stdout=subprocess.DEVNULL)
     print(dmg, os.path.getsize(dmg) >> 20, "MB")
 
 os.makedirs(OUT, exist_ok=True); os.makedirs(WORK, exist_ok=True)
