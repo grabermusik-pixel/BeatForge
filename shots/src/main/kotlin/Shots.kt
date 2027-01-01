@@ -40,7 +40,7 @@ fun say(s: String) { println(s); log.append(s).append('\n') }
 
 class Ui(val t: DesktopComposeUiTest, val vm: Studio, val tag: String, val den: Float) {
     private val buf = FloatArray(1024)
-    fun frames(n: Int = 3) { repeat(n) { t.mainClock.advanceTimeBy(16); t.waitForIdle() } }
+    fun frames(n: Int = 3) { repeat(n) { vm.onFrame(); t.mainClock.advanceTimeBy(16); t.waitForIdle() } }
     fun pause(ms: Long) { t.mainClock.advanceTimeBy(ms); frames(2) }
     /** Ton rechnen, damit die Zeit weiterläuft. */
     fun audio(sec: Double) { var n = (sec * 44100).toInt(); var k = 0; while (n > 0) { vm.engine.render(buf, 512); n -= 512; if (++k % 3 == 0) frames(1) }; frames(2) }
@@ -59,7 +59,7 @@ fun scene(tag: String, w: Int, h: Int, den: Float, desktop: Boolean, prefs: Map<
         runDesktopComposeUiTest((w * den).toInt(), (h * den).toInt()) {
             mainClock.autoAdvance = false
             val vm = Studio(TestPlatform(dir, desktop).also { it.store.putAll(prefs) })
-            setContent { CompositionLocalProvider(LocalDensity provides Density(den)) { BeatForgeTheme(barlow) { App(vm) } } }
+            setContent { CompositionLocalProvider(LocalDensity provides Density(den)) { BeatForgeTheme(barlow) { App(vm, drive = false) } } }
             val ui = Ui(this, vm, tag, den); ui.frames(6); ui.block()
         }
     } catch (e: Throwable) { failed++; say("  ABBRUCH [$tag] ${e.javaClass.simpleName}: ${e.message?.take(600)}"); e.printStackTrace() }

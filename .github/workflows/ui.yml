@@ -9,6 +9,7 @@ permissions:
 jobs:
   shots:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -18,7 +19,7 @@ jobs:
         run: |
           chmod +x gradlew
           for i in 1 2 3; do
-            ./gradlew :shots:shots --console=plain > log.txt 2>&1 && break
+            timeout 360 ./gradlew :shots:shots --console=plain > log.txt 2>&1 && break
             grep -q "429\|Could not resolve\|Could not GET" log.txt || break
             sleep 30
           done

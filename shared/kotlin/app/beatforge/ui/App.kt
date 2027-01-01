@@ -36,9 +36,10 @@ class DragState {
     val active get() = clip != null
 }
 
+/** @param drive false: die Prüfung ruft onFrame selbst auf */
 @Composable
-fun App(vm: Studio) {
-    LaunchedEffect(vm) { while (isActive) withFrameNanos { vm.onFrame() } }
+fun App(vm: Studio, drive: Boolean = true) {
+    if (drive) LaunchedEffect(vm) { while (isActive) withFrameNanos { vm.onFrame() } }
     val drag = remember { DragState() }
     BoxWithConstraints(Modifier.fillMaxSize().background(C.bg).windowInsetsPadding(WindowInsets.safeDrawing)) {
         val wide = maxWidth >= 680.dp

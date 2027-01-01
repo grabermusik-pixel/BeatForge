@@ -109,7 +109,7 @@ fun Timeline(vm: Studio, drag: DragState, head: Dp, row: Dp) {
     fun clampScroll() { val maxX = (Math.max(song.bars + 16, 24) * v.barW - width * 0.5f).coerceAtLeast(0f); v.sx = v.sx.coerceIn(0f, maxX); v.sy = v.sy.coerceIn(0f, (contentH - height).coerceAtLeast(0f)) }
     LaunchedEffect(width, height, song) { clampScroll() }
     // der Abspielzeiger bleibt im Bild
-    LaunchedEffect(vm.songRunning) { if (vm.songRunning) { while (true) { withFrameNanos { }; if (!vm.songRunning) break; val x = (vm.tick / BAR * v.barW).toFloat(); if (x > v.sx + width * 0.96f || x < v.sx) { v.sx = (x - width * 0.08f).coerceAtLeast(0f) } } } }
+    LaunchedEffect(vm) { snapshotFlow { if (vm.songRunning) vm.tick else -1.0 }.collect { t -> if (t >= 0) { val x = (t / BAR * v.barW).toFloat(); if (x > v.sx + width * 0.96f || x < v.sx) v.sx = (x - width * 0.08f).coerceAtLeast(0f) } } }
 
     Row(Modifier.fillMaxSize().background(C.bg)) {
         // ---- Spurköpfe
@@ -130,7 +130,7 @@ fun Timeline(vm: Studio, drag: DragState, head: Dp, row: Dp) {
             var origin by remember { mutableStateOf(Offset.Zero) }
             val headPx = with(den) { (RULER + PARTS).toPx() }
             SideEffect { drag.barAt = { p -> if (p.x < origin.x || p.y < origin.y || p.x > origin.x + width || p.y > origin.y + height + headPx) -1 else { val c = drag.clip; val raw = ((p.x - origin.x + v.sx) / v.barW).toInt(); val g = if (c != null && c.bars >= 4) 4 else c?.bars ?: 1; (raw / g) * g } } }
-            LaunchedEffect(drag.active) { if (drag.active) while (drag.active) { withFrameNanos { }; ghost = drag.barAt(drag.pos) } else ghost = -1 }
+            LaunchedEffect(drag) { snapshotFlow { if (drag.active) drag.pos else null }.collect { ghost = if (it == null) -1 else drag.barAt(it) } }
             Column(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
                 Ruler(vm, v, tm, small, name) { clampScroll() }
                 Box(Modifier.fillMaxWidth().weight(1f).onSizeChanged { height = it.height.toFloat() }) {
