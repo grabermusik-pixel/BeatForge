@@ -1,0 +1,16 @@
+> Task :shots:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :shots:convertXmlValueResourcesForMain NO-SOURCE
+> Task :shots:copyNonXmlValueResourcesForMain NO-SOURCE
+> Task :shots:prepareComposeResourcesTaskForMain NO-SOURCE
+> Task :shots:generateResourceAccessorsForMain SKIPPED
+> Task :shots:generateActualResourceCollectorsForMain SKIPPED
+> Task :shots:generateComposeResClass SKIPPED
+> Task :shots:compileKotlin UP-TO-DATE
+> Task :shots:compileJava NO-SOURCE
+> Task :shots:assembleMainResources UP-TO-DATE
+> Task :shots:processResources UP-TO-DATE
+> Task :shots:classes UP-TO-DATE
+
+> Task :shots:fenster
+[SKIKO] warn: Fallback to next API
+org.jetbrains.skiko.RenderException: Cannot create Linux GL context

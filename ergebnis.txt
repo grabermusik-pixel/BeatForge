@@ -1,0 +1,78 @@
+== handy 384x832 dp
+  ok [handy] Song hat Spuren und Takte
+  ok [handy] Zeit läuft
+  ok [handy] steht
+  ok [handy] Marker gesetzt (22)
+  ok [handy] Loop 8–20
+  ok [handy] Menü offen
+  ok [handy] Bass gewählt
+  ok [handy] Baustein allein
+  ok [handy] aus
+  ok [handy] abgelegt (vorher 84 Takte)
+  ok [handy] Rückgängig stellt wieder her
+  ok [handy] Tipp setzt Note (15 → 16)
+  ok [handy] Tipp löscht Note
+  ok [handy] Wischen zieht lange Note (237 Ticks)
+  ok [handy] Taste gedrückt
+  ok [handy] Taste los
+  ok [handy] Filter-Verlauf gezeichnet
+  ok [handy] Wischen ändert Schläge (72 → 83)
+  ok [handy] Wischen dreht Helligkeit (9000.0 → 1695.9692)
+  ok [handy] EQ gezogen
+  ok [handy] Plugin an
+  ok [handy] Take liegt auf der Spur
+== fold 832x740 dp
+  ok [fold] Song hat Spuren und Takte
+  ok [fold] Zeit läuft
+  ok [fold] steht
+  ok [fold] Marker gesetzt (36)
+  ok [fold] Loop 16–32
+  ok [fold] Menü offen
+  ok [fold] Bass gewählt
+  ok [fold] Baustein allein
+  ok [fold] aus
+  ok [fold] abgelegt (vorher 84 Takte)
+  ok [fold] Rückgängig stellt wieder her
+  ok [fold] Tipp setzt Note (15 → 16)
+  ok [fold] Tipp löscht Note
+  ok [fold] Wischen zieht lange Note (405 Ticks)
+  ok [fold] Taste gedrückt
+  ok [fold] Taste los
+  ok [fold] Filter-Verlauf gezeichnet
+  ok [fold] Wischen ändert Schläge (74 → 84)
+  ok [fold] Wischen dreht Helligkeit (9000.0 → 2239.8662)
+  ok [fold] EQ gezogen
+  ok [fold] Plugin an
+  ok [fold] Take liegt auf der Spur
+== mac 1360x850 dp
+  ok [mac] Song hat Spuren und Takte
+  ok [mac] Zeit läuft
+  ok [mac] steht
+  ok [mac] Marker gesetzt (54)
+  ok [mac] Loop 20–48
+  ok [mac] Menü offen
+  ok [mac] Bass gewählt
+  ok [mac] Baustein allein
+  ok [mac] aus
+  ok [mac] abgelegt (vorher 84 Takte)
+  ok [mac] Rückgängig stellt wieder her
+  ok [mac] Tipp setzt Note (15 → 16)
+  ok [mac] Tipp löscht Note
+  ok [mac] Wischen zieht lange Note (405 Ticks)
+  ok [mac] Taste gedrückt
+  ok [mac] Taste los
+  ok [mac] Filter-Verlauf gezeichnet
+  ok [mac] Wischen ändert Schläge (77 → 87)
+  ok [mac] Wischen dreht Helligkeit (8000.0 → 1990.9885)
+  ok [mac] EQ gezogen
+  ok [mac] Plugin an
+  ok [mac] Take liegt auf der Spur
+== umzug 832x740 dp
+  ok [umzug] altes Projekt geöffnet (Letzter Stand (alt), 104 Takte)
+  ok [umzug] eigener Klang übernommen
+  ok [umzug] Pegel da
+  ok [umzug] schließt Menü
+== leer 384x832 dp
+  ok [leer] Zeitachse leer
+  ok [leer] Export fertig: -14.010088176837101
+ALLES OK
