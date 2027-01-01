@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -265,7 +266,7 @@ private fun Ruler(vm: Studio, v: TimelineView, tm: TextMeasurer, small: TextStyl
         if (vm.songRunning) { val x = (vm.tick / BAR * bw).toFloat() - v.sx; drawRect(C.glow, Offset(x - 1f, 0f), Size(2.dp.toPx(), size.height)) }
     }
     Box(Modifier.fillMaxWidth().height(PARTS).background(C.bg).clipToBounds().semantics { contentDescription = "Abschnitte" }.pointerInput(song) {
-        androidx.compose.foundation.gestures.detectTapGestures { o -> val bar = (o.x + v.sx) / v.barW; val i = vm.song.parts.indexOfFirst { bar >= it.bar && bar < it.end }; if (i >= 0) vm.sheet = Sheet.PartMenu(i) else pickPart(vm) }
+        detectTapGestures { o -> val bar = (o.x + v.sx) / v.barW; val i = vm.song.parts.indexOfFirst { bar >= it.bar && bar < it.end }; if (i >= 0) vm.sheet = Sheet.PartMenu(i) else pickPart(vm) }
     }) {
         Canvas(Modifier.fillMaxSize()) {
             vm.rev

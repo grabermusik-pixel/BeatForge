@@ -34,14 +34,14 @@ object Legacy {
             val own = Patch.decode(m["inst"])
             val follow = m["lfol"] == "1"
             val rnd = kotlin.random.Random(1)
-            val drums = Composer.newTrack(s, Role.DRUMS, rnd); s.tracks = s.tracks + drums
-            val bass = Composer.newTrack(s, Role.BASS, rnd); s.tracks = s.tracks + bass
-            val pad = Composer.newTrack(s, Role.CHORDS, rnd); s.tracks = s.tracks + pad
-            val lead = Composer.newTrack(s, Role.LEAD, rnd); s.tracks = s.tracks + lead
-            val fx = Composer.newTrack(s, Role.FX, rnd); s.tracks = s.tracks + fx
-            val voc = Composer.newTrack(s, Role.VOCAL, rnd); s.tracks = s.tracks + voc
+            val drums = Muse.newTrack(s, Role.DRUMS, rnd); s.tracks = s.tracks + drums
+            val bass = Muse.newTrack(s, Role.BASS, rnd); s.tracks = s.tracks + bass
+            val pad = Muse.newTrack(s, Role.CHORDS, rnd); s.tracks = s.tracks + pad
+            val lead = Muse.newTrack(s, Role.LEAD, rnd); s.tracks = s.tracks + lead
+            val fx = Muse.newTrack(s, Role.FX, rnd); s.tracks = s.tracks + fx
+            val voc = Muse.newTrack(s, Role.VOCAL, rnd); s.tracks = s.tracks + voc
             val kit = snd.getOrElse(0) { 0 }.coerceIn(0, 6)
-            val slots = intArrayOf(Composer.KICK, Composer.CLAP, Composer.HAT, Composer.OPEN, Composer.PERC)
+            val slots = intArrayOf(Muse.KICK, Muse.CLAP, Muse.HAT, Muse.OPEN, Muse.PERC)
             val kitNames = arrayOf("Kick " + KITS[kit], CLAPS[kit], "Hat " + KITS[kit], "Open " + KITS[kit], PERCS[snd.getOrElse(4) { 0 }.coerceIn(0, 9)])
             for (i in 0..4) drums.pads[slots[i]].sound = DrumSounds.index(kitNames[i])
             fun sound(i: Int, names: List<String>) = if (i >= 100) own.getOrNull(i - 100)?.copy() ?: Library.patch(names[0]) else Library.patch(names.getOrElse(i) { names[0] })
@@ -85,7 +85,7 @@ object Legacy {
                 if (k < 0 || chordsOf[k].all { it < 0 }) return null
                 return made.getOrPut("c$k") {
                     val c = Clip(pad.nextClipId(), abc[k].toString(), 4); var prev: List<Int>? = null
-                    for (b in 0..3) { val d = chordsOf[k].getOrElse(b) { 0 }; if (d < 0) continue; val v = Composer.voicing(s, d, prev); prev = v; for (p in v) c.notes.add(Note(b * BAR, BAR - 6, p, 0.8f)) }
+                    for (b in 0..3) { val d = chordsOf[k].getOrElse(b) { 0 }; if (d < 0) continue; val v = Muse.voicing(s, d, prev); prev = v; for (p in v) c.notes.add(Note(b * BAR, BAR - 6, p, 0.8f)) }
                     pad.clips.add(c); c.id
                 }
             }
@@ -106,7 +106,7 @@ object Legacy {
                 bar += bars
             }
             s.parts = parts
-            Composer.seed(s, fx, rnd)
+            Muse.seed(s, fx, rnd)
             if (parts.isNotEmpty()) Arranger.smooth(s)
             if (vocalFile != null && vocalSeconds > 0.2f) {
                 val n = Math.max(1, Math.ceil(vocalSeconds / (240.0 / s.bpm)).toInt())

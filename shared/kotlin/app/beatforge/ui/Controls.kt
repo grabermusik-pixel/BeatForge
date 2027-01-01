@@ -5,8 +5,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.detectTapGestures
+import detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -119,9 +120,12 @@ fun Value(
     }
 }
 
+typealias Cell = @Composable (Modifier) -> Unit
+fun cell(f: Cell): Cell = f
+
 /** Gleich breite Felder, so viele nebeneinander wie hineinpassen. */
 @Composable
-fun Tiles(min: Dp, items: List<@Composable (Modifier) -> Unit>, modifier: Modifier = Modifier, gap: Dp = 6.dp) = BoxWithConstraints(modifier.fillMaxWidth()) {
+fun Tiles(min: Dp, items: List<Cell>, modifier: Modifier = Modifier, gap: Dp = 6.dp) = BoxWithConstraints(modifier.fillMaxWidth()) {
     val n = ((maxWidth + gap) / (min + gap)).toInt().coerceIn(1, items.size.coerceAtLeast(1))
     Column(verticalArrangement = Arrangement.spacedBy(gap)) {
         for (row in items.chunked(n)) Row(horizontalArrangement = Arrangement.spacedBy(gap)) {

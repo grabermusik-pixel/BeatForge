@@ -1,6 +1,7 @@
 package app.beatforge.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -36,10 +37,10 @@ import app.beatforge.studio.Studio
 fun BoxScope.SheetHost(vm: Studio) {
     val s = vm.sheet ?: return
     fun close() { if (vm.progress == null) vm.sheet = null }
-    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.55f)).pointerInput(Unit) { androidx.compose.foundation.gestures.detectTapGestures { close() } })
+    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.55f)).pointerInput(Unit) { detectTapGestures { close() } })
     BoxWithConstraints(Modifier.matchParentSize()) {
         val w = if (vm.wide) Modifier.align(Alignment.Center).width(if (s is Sheet.NewSong || s is Sheet.ExportSheet) 620.dp else 480.dp) else Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-        Column(w.heightIn(max = maxHeight * 0.92f).clip(Corner).background(C.panel).pointerInput(Unit) { androidx.compose.foundation.gestures.detectTapGestures { } }) {
+        Column(w.heightIn(max = maxHeight * 0.92f).clip(Corner).background(C.panel).pointerInput(Unit) { detectTapGestures { } }) {
             Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) { T(title(vm, s), Modifier.weight(1f), size = 18, weight = 600); Btn(null, icon = Ic.CLOSE, quiet = true, desc = "Schließen") { close() } }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { key(s) { Body(vm, s) } }
         }
@@ -68,7 +69,7 @@ private fun ColumnScope.Body(vm: Studio, s: Sheet) {
     val song = vm.song
     fun done(f: () -> Unit): () -> Unit = { vm.sheet = null; f() }
     when (s) {
-        is Sheet.Pick -> Tiles(if (s.columns == 1) 400.dp else if (s.columns == 2) 150.dp else 96.dp, s.options.mapIndexed { i, o -> { m: Modifier -> Btn(o, m, on = i == s.selected, height = 44.dp) { vm.sheet = null; s.onPick(i) } } })
+        is Sheet.Pick -> Tiles(if (s.columns == 1) 400.dp else if (s.columns == 2) 150.dp else 96.dp, s.options.mapIndexed { i, o -> cell { m -> Btn(o, m, on = i == s.selected, height = 44.dp) { vm.sheet = null; s.onPick(i) } } })
         is Sheet.Confirm -> { Hint(s.text); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Btn(s.action, on = true, color = C.glow) { vm.sheet = null; s.onYes() }; Btn("Abbrechen") { vm.sheet = null } } }
         is Sheet.Name -> {
             var v by remember { mutableStateOf(TextFieldValue(s.value, TextRange(0, s.value.length))) }; val f = remember { FocusRequester() }
@@ -90,14 +91,14 @@ private fun ColumnScope.Body(vm: Studio, s: Sheet) {
             Row(verticalAlignment = Alignment.CenterVertically) { Hint("Jede Änderung wird automatisch gespeichert.", Modifier.weight(1f)); Btn("Anleitung", quiet = true) { vm.sheet = Sheet.Help } }
         }
         is Sheet.NewSong -> {
-            var st by remember { mutableIntStateOf(song.style.ordinal) }; var mood by remember { mutableIntStateOf(Composer.AUTO) }; var tp by remember { mutableIntStateOf(0) }
+            var st by remember { mutableIntStateOf(song.style.ordinal) }; var mood by remember { mutableIntStateOf(Muse.AUTO) }; var tp by remember { mutableIntStateOf(0) }
             val style = Style.values()[st]; val tpl = Arranger.templates(style); tp = tp.coerceIn(0, tpl.size - 1)
             T("Stil", size = 14, color = C.dim)
-            Tiles(if (vm.wide) 180.dp else 108.dp, Style.values().map { x -> { m: Modifier -> Btn(x.label, m, on = x.ordinal == st, height = 42.dp) { st = x.ordinal; tp = 0 } } })
+            Tiles(if (vm.wide) 180.dp else 108.dp, Style.values().map { x -> cell { m -> Btn(x.label, m, on = x.ordinal == st, height = 42.dp) { st = x.ordinal; tp = 0 } } })
             Hint("${style.label}: ${style.info}, ${style.bpm.first} bis ${style.bpm.last} BPM")
             T("Stimmung", size = 14, color = C.dim); Seg(listOf("Dunkel", "Passend zum Stil", "Hell"), mood, Modifier.fillMaxWidth()) { mood = it }
             T("Aufbau", size = 14, color = C.dim)
-            Tiles(130.dp, tpl.mapIndexed { i, x -> { m: Modifier -> Btn(x.name, m, on = i == tp, height = 42.dp) { tp = i } } })
+            Tiles(130.dp, tpl.mapIndexed { i, x -> cell { m -> Btn(x.name, m, on = i == tp, height = 42.dp) { tp = i } } })
             Hint("${tpl[tp].info.replaceFirstChar { it.uppercase() }} – ${tpl[tp].bars} Takte, rund ${Math.round(tpl[tp].bars * 240f / style.bpm.first / 60f * 2) / 2f} Minuten".replace(".5", ",5").replace(".0", ""))
             Btn("Song bauen und abspielen", Modifier.fillMaxWidth(), icon = Ic.PLAY, on = true, height = 50.dp) { vm.createSong(style, mood, tp) }
             Btn("Leer beginnen, ohne Vorlage", Modifier.fillMaxWidth(), icon = Ic.PLUS, height = 46.dp) { vm.blankSong(style) }
@@ -109,8 +110,8 @@ private fun ColumnScope.Body(vm: Studio, s: Sheet) {
                 Btn(null, icon = Ic.PLUS, height = 48.dp, desc = "Schneller") { vm.begin(); song.bpm = (song.bpm + 1).coerceAtMost(200); vm.touched() }
             }
             Value("Swing", song.swing, 0f, 0.5f, if (song.swing < 0.005f) "gerade" else pct(song.swing * 2), C.text, Modifier.fillMaxWidth(), default = 0f, onStart = { vm.begin() }) { song.swing = it; vm.changed() }
-            T("Grundton – alle Noten ziehen mit um", size = 14, color = C.dim); Tiles(44.dp, (0 until 12).map { i -> { m: Modifier -> Btn(Theory.NOTES[i], m, on = i == song.root) { vm.setKey(i, song.scale) } } })
-            T("Tonleiter", size = 14, color = C.dim); Tiles(96.dp, Theory.SCALES.indices.map { i -> { m: Modifier -> Btn(Theory.SCALES[i], m, on = i == song.scale) { vm.setKey(song.root, i) } } })
+            T("Grundton – alle Noten ziehen mit um", size = 14, color = C.dim); Tiles(44.dp, (0 until 12).map { i -> cell { m -> Btn(Theory.NOTES[i], m, on = i == song.root) { vm.setKey(i, song.scale) } } })
+            T("Tonleiter", size = 14, color = C.dim); Tiles(96.dp, Theory.SCALES.indices.map { i -> cell { m -> Btn(Theory.SCALES[i], m, on = i == song.scale) { vm.setKey(song.root, i) } } })
             T("Akkordfolge", size = 14, color = C.dim); Choice("Ein Akkord je Takt", song.prog.joinToString("   ") { Theory.chordName(song.root, song.scale, it) }, Modifier.fillMaxWidth()) { pickProg(vm) }
             Btn(if (song.metronome) "Metronom an" else "Metronom aus", on = song.metronome) { song.metronome = !song.metronome; vm.touched() }
         }
@@ -128,7 +129,7 @@ private fun ColumnScope.Body(vm: Studio, s: Sheet) {
             T("Farbe", size = 14, color = C.dim); Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { for (i in C.tracks.indices) Box(Modifier.weight(1f).height(32.dp).clip(Corner).background(C.track(i)).tap { vm.begin(); t.color = i; vm.touched() }, contentAlignment = Alignment.Center) { if (t.color == i) Icon(Ic.CHECK, C.ink, 14.dp) } }
         }
         is Sheet.PartMenu -> { val p = song.parts.getOrNull(s.index) ?: return
-            T("Art", size = 14, color = C.dim); Tiles(96.dp, Part.NAMES.indices.map { i -> { m: Modifier -> Btn(Part.NAMES[i], m, on = i == p.type) { vm.edit { p.type = i } } } })
+            T("Art", size = 14, color = C.dim); Tiles(96.dp, Part.NAMES.indices.map { i -> cell { m -> Btn(Part.NAMES[i], m, on = i == p.type) { vm.edit { p.type = i } } } })
             T("Länge in Takten", size = 14, color = C.dim); val l = listOf(4, 8, 16, 24, 32); Seg(l.map { "$it" }, l.indexOf(p.bars), Modifier.fillMaxWidth()) { vm.edit { Arranger.resizePart(song, s.index, l[it]) } }
             Items {
                 Item(Ic.PLAY, "Ab hier abspielen", onTap = done { vm.cursor = p.bar; vm.playSong(p.bar) })

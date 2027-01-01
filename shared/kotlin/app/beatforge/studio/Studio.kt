@@ -166,15 +166,15 @@ class Studio(private val platform: Platform) {
     fun copySong() { save(); val s = song.copy(); s.name = Store.clean(song.name + " Kopie"); fresh(s); sheet = null; message = "Kopie angelegt." }
     fun deleteSong(id: String) {
         File(dir, "$id.bf3").delete()
-        if (id == songId) { songId = ""; val n = songs().firstOrNull(); if (n != null) openSong(n.id) else createSong(Style.HOUSE, Composer.AUTO, 0, false) }
+        if (id == songId) { songId = ""; val n = songs().firstOrNull(); if (n != null) openSong(n.id) else createSong(Style.HOUSE, Muse.AUTO, 0, false) }
         rev++
     }
 
     fun createSong(style: Style, mood: Int, template: Int, play: Boolean = true) {
-        save(); fresh(Composer.create(style, mood, template, Random.Default)); sheet = null; area = Area.SONG; dock = Area.CLIPS
+        save(); fresh(Muse.create(style, mood, template, Random.Default)); sheet = null; area = Area.SONG; dock = Area.CLIPS
         if (play) playSong(0)
     }
-    fun blankSong(style: Style) { save(); fresh(Composer.blank(style)); sheet = null; open(Area.NOTES); message = "Leerer Song: Setze Noten in Baustein A und ziehe ihn auf die Zeitachse." }
+    fun blankSong(style: Style) { save(); fresh(Muse.blank(style)); sheet = null; open(Area.NOTES); message = "Leerer Song: Setze Noten in Baustein A und ziehe ihn auf die Zeitachse." }
 
     // ------------------------------------------------------------ Transport
 
@@ -325,18 +325,18 @@ class Studio(private val platform: Platform) {
 
     fun newClip(t: Track, roll: Boolean) {
         val c = Clip(t.nextClipId(), nextName(t), if (t.role == Role.DRUMS) 2 else if (t.role == Role.FX) 1 else 4)
-        edit(t.id) { if (roll) Composer.reroll(song, t, c, Random.Default); t.clips.add(c) }
+        edit(t.id) { if (roll) Muse.reroll(song, t, c, Random.Default); t.clips.add(c) }
         selectClip(t.id, c.id)
         if (roll) startPreview(t.id, c.id) else open(Area.NOTES)
     }
     fun duplicateClip(t: Track, c: Clip, mutate: Boolean) {
         val n = c.copy(t.nextClipId(), nextName(t))
-        edit(t.id) { if (mutate) Composer.mutate(song, t, n, Random.Default); t.clips.add(t.clips.indexOf(c) + 1, n) }
+        edit(t.id) { if (mutate) Muse.mutate(song, t, n, Random.Default); t.clips.add(t.clips.indexOf(c) + 1, n) }
         selectClip(t.id, n.id); message = if (mutate) "Variation ${n.name} angelegt." else "Kopie ${n.name} angelegt."
     }
     fun deleteClip(t: Track, c: Clip) { edit(t.id) { t.clips.remove(c); t.places.removeAll { it.clip == c.id } }; place = null; if (clipId == c.id) clipId = t.clips.firstOrNull()?.id ?: -1 }
-    fun rerollClip() { val t = track ?: return; val c = clip ?: return; edit(t.id) { Composer.reroll(song, t, c, Random.Default) }; if (!playing) startPreview(t.id, c.id) }
-    fun mutateClip() { val t = track ?: return; val c = clip ?: return; edit(t.id) { Composer.mutate(song, t, c, Random.Default) }; if (!playing) startPreview(t.id, c.id) }
+    fun rerollClip() { val t = track ?: return; val c = clip ?: return; edit(t.id) { Muse.reroll(song, t, c, Random.Default) }; if (!playing) startPreview(t.id, c.id) }
+    fun mutateClip() { val t = track ?: return; val c = clip ?: return; edit(t.id) { Muse.mutate(song, t, c, Random.Default) }; if (!playing) startPreview(t.id, c.id) }
     fun resizeClip(bars: Int) { val c = clip ?: return; edit(trackId) { c.resize(bars) } }
     fun quantizeClip() { val c = clip ?: return; val q = QUANT[quantize].let { if (it == 0) STEP else it }; edit(trackId) { for (n in c.notes) n.start = (Math.round(n.start.toFloat() / q) * q).coerceAtMost(c.ticks - 6) } }
     fun shiftClip(semis: Int) { val c = clip ?: return; edit(trackId) { for (n in c.notes) n.pitch = (n.pitch + semis).coerceIn(12, 115) } }
@@ -364,7 +364,7 @@ class Studio(private val platform: Platform) {
     fun variantPlace() {
         val t = track ?: return; val p = place ?: return; val c = t.clip(p.clip) ?: return
         val n = c.copy(t.nextClipId(), nextName(t))
-        edit(t.id) { Composer.mutate(song, t, n, Random.Default); t.clips.add(n); p.clip = n.id }
+        edit(t.id) { Muse.mutate(song, t, n, Random.Default); t.clips.add(n); p.clip = n.id }
         clipId = n.id; message = "Hier spielt jetzt die Variation ${n.name}."
     }
 
@@ -380,9 +380,9 @@ class Studio(private val platform: Platform) {
 
     fun addTrack(role: Role) {
         if (song.tracks.size >= Song.MAX_TRACKS) { message = "Mehr als ${Song.MAX_TRACKS} Spuren sind nicht möglich."; return }
-        val t = Composer.newTrack(song, role, Random.Default); val n = song.tracks.count { it.role == role }
+        val t = Muse.newTrack(song, role, Random.Default); val n = song.tracks.count { it.role == role }
         if (n > 0) { t.name = "${role.label} ${n + 1}"; t.color = (t.color + n * 3) % 10 }
-        Composer.seed(song, t, Random.Default)
+        Muse.seed(song, t, Random.Default)
         edit { song.tracks = song.tracks + t }
         selectTrack(t.id); sheet = null
     }
@@ -417,7 +417,7 @@ class Studio(private val platform: Platform) {
         // Rhythmus behalten, Töne je Takt durch den neuen Akkord ersetzen
         val out = ArrayList<Note>(); var prev: List<Int>? = null
         for (b in 0 until c.bars) {
-            val v = Composer.voicing(song, p[b % p.size], prev); prev = v
+            val v = Muse.voicing(song, p[b % p.size], prev); prev = v
             val hits = c.notes.filter { it.start / BAR == b }.groupBy { it.start }
             if (hits.isEmpty() && c.notes.any { it.start < b * BAR && it.start + it.len > b * BAR }) for (x in v) out.add(Note(b * BAR, BAR - 6, x, 0.8f))
             for ((st, l) in hits) for (x in v) out.add(Note(st, Math.min(l.maxOf { it.len }, (b + 1) * BAR - st - 2), x, l[0].vel))
@@ -484,7 +484,7 @@ class Studio(private val platform: Platform) {
     }
     private fun readAudio(name: String): Audio? = try { val b = File(platform.filesDir, name).readBytes(); val s = ShortArray(b.size / 2); ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(s); Audio(s) } catch (e: Exception) { null }
     private fun loadAudio() {
-        val names = song.tracks.flatMap { t -> t.clips.mapNotNull { it.audio } }.filter { it !in audioCache }.distinct()
+        val names = song.tracks.flatMap { t -> t.clips.mapNotNull { it.audio } }.filter { !audioCache.containsKey(it) }.distinct()
         if (names.isEmpty()) return
         scope.launch { withContext(Dispatchers.IO) { for (n in names) readAudio(n)?.let { audioCache[n] = it } }; engine.publish(song, -1, audio); rev++ }
     }
@@ -551,7 +551,7 @@ class Studio(private val platform: Platform) {
         val id = platform.getString(KEY_LAST)?.takeIf { File(dir, "$it.bf3").exists() } ?: songs().firstOrNull()?.id
         val s = id?.let { try { Store.decode(File(dir, "$it.bf3").readText()) } catch (e: Exception) { null } }
         if (s != null && id != null) { songId = id; adopt(s, keep = false) }
-        else { songId = java.lang.Long.toString(System.currentTimeMillis(), 36); adopt(Composer.create(Style.MELODIC_HOUSE, Composer.AUTO, 0, Random.Default), keep = false); save(); sheet = Sheet.NewSong }
+        else { songId = java.lang.Long.toString(System.currentTimeMillis(), 36); adopt(Muse.create(Style.MELODIC_HOUSE, Muse.AUTO, 0, Random.Default), keep = false); save(); sheet = Sheet.NewSong }
     }
 
     /** Projekte und Instrumente aus BeatForge 1 übernehmen. */

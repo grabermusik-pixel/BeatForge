@@ -86,7 +86,7 @@ object Arranger {
 
     // ------------------------------------------------------------ Fließende Übergänge
 
-    private fun fxClip(t: Track, k: Composer.Fx): Clip = t.clips.firstOrNull { it.name == k.label } ?: Clip(t.nextClipId(), k.label, k.bars).also { Composer.fx(it, k); t.clips.add(it) }
+    private fun fxClip(t: Track, k: Muse.Fx): Clip = t.clips.firstOrNull { it.name == k.label } ?: Clip(t.nextClipId(), k.label, k.bars).also { Muse.fx(it, k); t.clips.add(it) }
 
     /**
      * Abschnitte verschmelzen: Riser vor Höhepunkten, Einschlag auf den Einsatz, Drum-Fills alle 8 Takte,
@@ -101,9 +101,9 @@ object Arranger {
         for ((i, p) in parts.withIndex()) {
             val next = parts.getOrNull(i + 1)
             if (fx != null) {
-                if (next != null && Part.isPeak(next.type)) { val k = if (p.bars >= 16) Composer.Fx.RISE8 else Composer.Fx.RISE4; if (p.bars >= k.bars) fx.put(fxClip(fx, k).id, p.end - k.bars, k.bars) }
-                else if (next != null && p.bars >= 4) fx.put(fxClip(fx, Composer.Fx.SWELL).id, p.end - 1, 1)
-                if (i > 0) { if (Part.isPeak(p.type)) fx.put(fxClip(fx, Composer.Fx.HIT).id, p.bar, 1) else if (p.type == Part.BREAK || p.type == Part.OUTRO) fx.put(fxClip(fx, Composer.Fx.DOWN).id, p.bar, 2) }
+                if (next != null && Part.isPeak(next.type)) { val k = if (p.bars >= 16) Muse.Fx.RISE8 else Muse.Fx.RISE4; if (p.bars >= k.bars) fx.put(fxClip(fx, k).id, p.end - k.bars, k.bars) }
+                else if (next != null && p.bars >= 4) fx.put(fxClip(fx, Muse.Fx.SWELL).id, p.end - 1, 1)
+                if (i > 0) { if (Part.isPeak(p.type)) fx.put(fxClip(fx, Muse.Fx.HIT).id, p.bar, 1) else if (p.type == Part.BREAK || p.type == Part.OUTRO) fx.put(fxClip(fx, Muse.Fx.DOWN).id, p.bar, 2) }
             }
             // Fill im letzten Takt jeder 8-Takt-Phrase, solange die Drums durchlaufen
             if (drums != null && s.style != Style.AMBIENT) {

@@ -67,7 +67,7 @@ fun scene(tag: String, w: Int, h: Int, den: Float, desktop: Boolean, prefs: Map<
 
 fun Ui.tour() {
     shot("01-neuer-song")
-    step("Song bauen") { vm.createSong(Style.MELODIC_HOUSE, Composer.AUTO, 0, false); frames(4); check("Song hat Spuren und Takte", vm.song.tracks.size == 7 && vm.song.bars > 100) }
+    step("Song bauen") { vm.createSong(Style.MELODIC_HOUSE, Muse.AUTO, 0, false); frames(4); check("Song hat Spuren und Takte", vm.song.tracks.size == 7 && vm.song.bars > 100) }
     shot("02-song")
     step("Abspielen") { click("Song abspielen"); audio(1.0); check("Zeit läuft", vm.playing && vm.tick > 300); shot("03-spielt"); click("Stopp"); audio(0.1); check("steht", !vm.playing) }
     step("Marker") { node("Taktleiste").performTouchInput { down(Offset(width * 0.5f, height * 0.5f)); up() }; wait(100); check("Marker gesetzt (${vm.cursor})", vm.cursor > 5) }

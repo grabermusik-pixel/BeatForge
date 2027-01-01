@@ -5,7 +5,7 @@ import app.beatforge.sound.Library
 import kotlin.random.Random
 
 /** Erfindet Musik: Akkordfolge, Drums, Bass, Akkorde, Melodie und Arpeggio – alles als normale, änderbare Noten. */
-object Composer {
+object Muse {
     const val DARK = 0
     const val AUTO = 1
     const val BRIGHT = 2

@@ -60,9 +60,9 @@ fun NotesView(vm: Studio) {
         if (c == null) { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { Hint("Diese Spur hat noch keinen Baustein."); Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Btn("Würfeln", icon = Ic.DICE, on = true) { vm.newClip(t, true) }; Btn("Leer beginnen", icon = Ic.PLUS) { vm.newClip(t, false) } } }; return@Column }
         Tools(vm, t, c)
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-            val tall = maxHeight > 250.dp
+            val tall = maxHeight > 250.dp; val big = maxHeight > 420.dp
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().weight(1f)) { NoteGrid(vm, t, c, if (ns.showLane && tall) (if (maxHeight > 420.dp) 84f else 60f) else 0f) }
+                Box(Modifier.fillMaxWidth().weight(1f)) { NoteGrid(vm, t, c, if (ns.showLane && tall) (if (big) 84f else 60f) else 0f) }
                 if (ns.showLane && tall) LaneBar(vm, t)
             }
         }
@@ -89,7 +89,7 @@ private fun Tools(vm: Studio, t: Track, c: Clip) = Strip(Modifier.background(C.b
 }
 
 fun pickProg(vm: Studio) {
-    val s = vm.song; val l = Composer.progressions(s)
+    val s = vm.song; val l = Muse.progressions(s)
     vm.sheet = Sheet.Pick("Akkordfolge – alle Spuren ziehen mit", l.map { p -> p.joinToString("   ") { Theory.chordName(s.root, s.scale, it) } }, l.indexOfFirst { it.contentEquals(s.prog) }, 1) { vm.setProg(l[it].copyOf()) }
 }
 
